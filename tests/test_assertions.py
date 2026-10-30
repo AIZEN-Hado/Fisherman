@@ -99,6 +99,24 @@ class TestMaxCostUsd:
         assert r.passed is False
         assert ">" in r.detail
 
+    def test_unpriced_model_fails_instead_of_passing_silently(self):
+        """A budget cannot be verified against an unknown cost.
+
+        Regression guard: unpriced models used to contribute $0, so a tiny
+        budget passed unconditionally on any model outside the pricing table.
+        """
+        r = MaxCostUsd(0.01).check(ctx(cost_usd=0.0, unpriced_models=["mystery-v1"]))
+        assert r.passed is False
+        assert "cannot price model(s) 'mystery-v1'" in r.detail
+        assert "AGENT_EVAL_PRICING" in r.detail
+
+    def test_unpriced_fails_even_when_recorded_cost_is_under_budget(self):
+        r = MaxCostUsd(100.0).check(ctx(cost_usd=0.001, unpriced_models=["mystery-v1"]))
+        assert r.passed is False
+
+    def test_priced_models_unaffected(self):
+        assert MaxCostUsd(0.01).check(ctx(cost_usd=0.005, unpriced_models=[])).passed is True
+
 
 class TestMaxLatencyMs:
     def test_pass(self):

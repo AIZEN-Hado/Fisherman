@@ -219,6 +219,38 @@ class TestCmdCompare:
         assert rc == 1
         assert "no case results" in capsys.readouterr().out
 
+    def test_gate_is_mcnemar_only_not_or_of_two_tests(self, db_path, capsys):
+        """The bootstrap CI is effect size, not a second chance to block.
+
+        Three cases drop 1.00 -> 0.50. Every bootstrap resample gives -0.5, so
+        the 95% CI excludes zero — but McNemar sees only 3 discordant pairs,
+        p=0.25. The gate used to OR the two tests and would BLOCK here, which
+        put the real false-block rate above the printed alpha.
+        """
+        storage = Storage(db_path)
+        try:
+            for case_id in ("c1", "c2", "c3"):
+                for sample_idx in (0, 1):
+                    storage.record_case_result(
+                        run_id="A", case_id=case_id, passed=True, output="o",
+                        assertions=[], trace_id="t", duration_ms=1.0, cost_usd=0.0,
+                        sample_idx=sample_idx,
+                    )
+                    storage.record_case_result(
+                        run_id="B", case_id=case_id, passed=sample_idx == 0, output="o",
+                        assertions=[], trace_id="t", duration_ms=1.0, cost_usd=0.0,
+                        sample_idx=sample_idx,
+                    )
+        finally:
+            storage.close()
+
+        rc = main(["compare", "A", "B", "--db", db_path])
+        out = capsys.readouterr().out
+        assert "p=0.2500" in out
+        assert "95% CI [-0.500, -0.500]" in out  # CI excludes zero
+        assert rc == 0, "McNemar is not significant, so the gate must not block"
+        assert "no significant change" in out
+
 
 class TestCmdCalibrate:
     def test_stub_calibration_exit_zero(self, db_path, capsys):

@@ -13,6 +13,7 @@ from .assertions import Assertion, AssertionResult, CaseContext, build_assertion
 from .judge import Judge
 from .runner import Case, CaseReport, RunSummary, SampleReport, _normalize_agent_result
 from .storage import Storage
+from .tracing import cost_from_spans
 
 USER_PROMPT_TEMPLATE = """\
 You are simulating a human user chatting with an AI agent. Stay in character.
@@ -208,9 +209,7 @@ def _run_scenario_sample(
     turns = sum(1 for m in history if m["role"] == "user")
 
     spans = storage.get_spans(trace_id)
-    cost_usd = sum(
-        float(s["attributes"].get("gen_ai.usage.cost_usd", 0.0)) for s in spans
-    )
+    cost_usd, unpriced = cost_from_spans(spans)
     ctx = CaseContext(
         case_id=scenario.id,
         input=pseudo_case.input,
@@ -219,6 +218,7 @@ def _run_scenario_sample(
         spans=spans,
         cost_usd=cost_usd,
         duration_ms=duration_ms,
+        unpriced_models=unpriced,
     )
     results = [a.check(ctx) for a in scenario.assertions]
     passed = all(r.passed for r in results)

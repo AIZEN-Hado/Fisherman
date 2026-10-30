@@ -244,10 +244,16 @@ def _cmd_compare(args) -> int:
             print(f"  {cid}  {rates_a[cid]:.2f} -> {rates_b[cid]:.2f}{arrow}")
         print(
             f"\nmean pass-rate delta (B-A): {mean_diff:+.3f}  95% CI [{lo:+.3f}, {hi:+.3f}]"
+            f"  (effect size)"
             f"\nMcNemar: {b_flips} regression flips vs {c_flips} improvement flips,"
-            f" p={p_value:.4f}"
+            f" p={p_value:.4f}  (gate)"
         )
-        significant = p_value < args.alpha or (mean_diff < 0 and hi < 0) or (mean_diff > 0 and lo > 0)
+        # McNemar alone decides significance. Previously this OR-ed the exact test
+        # with "bootstrap CI excludes zero", which is two chances to declare
+        # significance and pushes the real false-block rate above the printed
+        # alpha — unacceptable for a gate whose claim is "blocks regressions, not
+        # noise". The CI stays in the output as effect size.
+        significant = p_value < args.alpha
         if mean_diff < 0 and significant:
             print(f"verdict: SIGNIFICANT REGRESSION (alpha={args.alpha}) — gate would BLOCK")
             return 2

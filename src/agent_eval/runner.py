@@ -15,6 +15,7 @@ import yaml
 
 from .assertions import Assertion, AssertionResult, CaseContext, FileDiffMaxFiles, build_assertions
 from .storage import Storage
+from .tracing import cost_from_spans
 
 
 @dataclass
@@ -180,7 +181,7 @@ def _run_sample(
 
         # root span ended -> all spans of this trace are exported to storage
         spans = storage.get_spans(trace_id)
-        cost_usd = sum(float(s["attributes"].get("gen_ai.usage.cost_usd", 0.0)) for s in spans)
+        cost_usd, unpriced = cost_from_spans(spans)
 
         ctx = CaseContext(
             case_id=case.id,
@@ -191,6 +192,7 @@ def _run_sample(
             cost_usd=cost_usd,
             duration_ms=duration_ms,
             env_dir=env_dir,
+            unpriced_models=unpriced,
         )
         results = [a.check(ctx) for a in case.assertions]
         passed = all(r.passed for r in results)

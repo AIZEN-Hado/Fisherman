@@ -19,6 +19,9 @@ class CaseContext:
     spans: list[dict[str, Any]] = field(default_factory=list)
     cost_usd: float = 0.0
     duration_ms: float = 0.0
+    # Models in this trace that have no known price; cost_usd is a lower bound
+    # when non-empty, so budget assertions must not trust it.
+    unpriced_models: list[str] = field(default_factory=list)
     # Scratch copy of the case's fixture env (see Case.env); None for text-only cases.
     env_dir: str | None = None
 
@@ -96,6 +99,18 @@ class MaxCostUsd:
         self.name = f"max_cost_usd({self.limit})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
+        # An unpriced model makes cost_usd a lower bound. Passing a budget on an
+        # unknown number would make this gate a silent no-op, so it fails and
+        # says what to do about it.
+        if ctx.unpriced_models:
+            models = ", ".join(repr(m) for m in ctx.unpriced_models)
+            return AssertionResult(
+                self.name,
+                False,
+                f"cannot price model(s) {models}: recorded ${ctx.cost_usd:.6f} is a"
+                f" lower bound, so a ${self.limit:.6f} budget cannot be verified."
+                f" Add the model to a pricing YAML and set $AGENT_EVAL_PRICING.",
+            )
         passed = ctx.cost_usd <= self.limit
         return AssertionResult(
             self.name, passed, "" if passed else f"${ctx.cost_usd:.6f} > ${self.limit:.6f}"
