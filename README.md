@@ -77,7 +77,9 @@ McNemar's exact test alone decides the verdict; the bootstrap CI is reported as
 effect size. Gating on both would be two chances to declare significance, which
 pushes the real false-block rate above the stated alpha.
 
-Full guide: **[docs/USAGE.md](docs/USAGE.md)**
+New here? Start with the **[5-minute tutorial](tutorial/README.md)** — break an agent on purpose and watch the tool catch it.
+
+Full reference: **[docs/USAGE.md](docs/USAGE.md)** · Contributing: **[CONTRIBUTING.md](CONTRIBUTING.md)**
 
 ## Quickstart
 
