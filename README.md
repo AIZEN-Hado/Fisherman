@@ -1,5 +1,10 @@
 # agent-eval
 
+[![tests](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml/badge.svg)](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/agent-eval)](https://pypi.org/project/agent-eval/)
+[![Python](https://img.shields.io/pypi/pyversions/agent-eval)](https://pypi.org/project/agent-eval/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **CI for LLM agents** — change the prompt, swap the model, edit a tool,
 refactor the loop: replay the eval suite and let statistics decide whether
 anything got worse, or whether it's just noise.
@@ -48,10 +53,35 @@ any agent change → run eval suite (baseline vs candidate) → McNemar + bootst
   baseline and the PR as candidate, then blocks the merge on significant
   regression (exit code 2).
 
+## What the gate looks like
+
+```
+$ agent-eval compare baseline candidate
+
+compare  A=baseline -> B=candidate  (8 common cases)
+
+  exchange_instead  1.00 -> 0.00  <- changed
+  greeting  1.00 -> 1.00
+  refund_deadline  1.00 -> 0.00  <- changed
+  refund_policy_answer  1.00 -> 0.00  <- changed
+  ...
+
+mean pass-rate delta (B-A): -0.750  95% CI [-1.000, -0.375]  (effect size)
+McNemar: 6 regression flips vs 0 improvement flips, p=0.0312  (gate)
+verdict: SIGNIFICANT REGRESSION (alpha=0.05) — gate would BLOCK
+$ echo $?
+2
+```
+
+McNemar's exact test alone decides the verdict; the bootstrap CI is reported as
+effect size. Gating on both would be two chances to declare significance, which
+pushes the real false-block rate above the stated alpha.
+
 ## Quickstart
 
 ```bash
-pip install -e .          # add [llm] for real-model judge/agents
+pip install agent-eval          # add [llm] for real-model judge/agents
+                                # add [web] for the dashboard
 
 # run the static regression suite (offline, deterministic toy agent)
 python -m agent_eval.cli run --cases examples/cases.yaml \
@@ -98,6 +128,45 @@ trajectory assertions:
 - spans: `tool.name` on tool spans, `gen_ai.usage.cost_usd` on LLM spans
   (`agent_eval.tracing.set_token_usage` does the math), `prompt.version` hash
 
+## Web dashboard
+
+```bash
+pip install -e ".[web]"
+AGENT_EVAL_DB=eval.db uvicorn agent_eval.web:app
+```
+
+Seven read-only pages over a recorded database: run history, per-case pass
+rates with failed-assertion detail, span waterfalls, trajectory diffs, judge
+calibration, and the `/compare` gate verdict — computed by the same
+`compare_runs` the merge gate uses, so the browser cannot disagree with CI.
+
+Read-only by design: the DB opens `mode=ro` and no route accepts a cases file.
+`command_exit` assertions run shell commands by design, so user-submitted cases
+on a public host would be remote code execution.
+
+`docker build -t agent-eval . && docker run -p 8080:8080 agent-eval` serves a
+self-contained demo whose database is seeded at build time by the offline toy
+agents — no API keys, no volume.
+
+## Cost budgets and model pricing
+
+`max_cost_usd` needs to know what your model costs. The built-in table covers a
+few models; price anything else with a YAML file:
+
+```yaml
+# pricing.yaml — USD per 1M tokens
+claude-sonnet-4-5: [3.00, 15.00]
+my-finetune: [0.20, 0.80]
+```
+
+```bash
+export AGENT_EVAL_PRICING=pricing.yaml
+```
+
+For an unpriced model, `max_cost_usd` **fails** rather than passes. A budget
+checked against an unknown cost is not a check, and silently treating an
+unpriced model as free would make the assertion a no-op.
+
 ## How the CI gate works
 
 `.github/workflows/agent-eval.yml`: on every PR, a worktree of the target
@@ -110,10 +179,16 @@ significant regression and blocks the merge. The examples run fully offline
 
 ```
 src/agent_eval/   tracing · storage · assertions · judge · retry · calibration
-                  stats · simulation · diff · distill · runner · cli
+                  stats · compare · simulation · diff · distill · runner · cli
+                  web + templates/   (read-only dashboard, [web] extra)
 examples/         toy + real (Kimi K3) agents, cases, scenarios, golden set
-tests/            249 offline pytest tests
+tests/            offline pytest suite, no network and no API keys
 ```
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md). Note that 0.2.0 fixes three ways a gate could
+silently stop gating; borderline comparisons that blocked in 0.1.0 may now pass.
 
 ## License
 

@@ -1,5 +1,10 @@
 # agent-eval
 
+[![tests](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml/badge.svg)](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/agent-eval)](https://pypi.org/project/agent-eval/)
+[![Python](https://img.shields.io/pypi/pyversions/agent-eval)](https://pypi.org/project/agent-eval/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 **给 LLM agent 用的 CI**——改 prompt、换模型、动工具、重构循环：任何改动
 都自动重放评测集，用统计检验判断是真回归还是随机噪声。
 
@@ -79,6 +84,43 @@ python -m agent_eval.cli run --cases examples/cases_coding.yaml \
     --agent examples.kimi_coding_agent:agent
 ```
 
+## Web 看板
+
+```bash
+pip install -e ".[web]"
+AGENT_EVAL_DB=eval.db uvicorn agent_eval.web:app
+```
+
+七个只读页面：运行历史、每个 case 的通过率与失败断言详情、span 瀑布图、
+轨迹 diff、裁判校准，以及 `/compare` 门禁结论——结论由门禁本身使用的
+同一个 `compare_runs` 计算，所以浏览器里看到的和 CI 判定不可能不一致。
+
+设计上只读：数据库以 `mode=ro` 打开，且没有任何路由接受 cases 文件。
+`command_exit` 断言本就会执行 shell 命令，公网上接受用户提交的 case
+等于远程代码执行。
+
+`docker build -t agent-eval . && docker run -p 8080:8080 agent-eval`
+可以起一个自带演示数据的容器——数据库在构建时由离线 toy agent 生成，
+不需要任何 API key，也不需要挂载卷。
+
+## 成本预算与模型价格
+
+`max_cost_usd` 需要知道你的模型多少钱。内置价格表只覆盖少数模型，
+其他模型用 YAML 配置：
+
+```yaml
+# pricing.yaml —— 每百万 token 的美元价格
+claude-sonnet-4-5: [3.00, 15.00]
+my-finetune: [0.20, 0.80]
+```
+
+```bash
+export AGENT_EVAL_PRICING=pricing.yaml
+```
+
+对于没有价格的模型，`max_cost_usd` 会**失败**而不是通过。拿未知成本去对
+预算根本不算检查；把未定价模型当成免费，会让这条断言变成静默空转。
+
 ## 你的 agent 要满足的契约
 
 任何可调用对象都可以接入。用 OTel 埋点可以解锁成本、工具调用和轨迹断言：
@@ -99,10 +141,16 @@ run id。`diff` 永远输出轨迹对比报告；`compare` 发现显著回归时
 
 ```
 src/agent_eval/   tracing · storage · assertions · judge · retry · calibration
-                  stats · simulation · diff · distill · runner · cli
+                  stats · compare · simulation · diff · distill · runner · cli
+                  web + templates/   （只读看板，[web] extra）
 examples/         toy + 真实（Kimi K3）agent、case、场景、金标集
-tests/            249 个离线 pytest 测试
+tests/            离线 pytest 测试集，不联网、不需要 API key
 ```
+
+## 变更日志
+
+见 [CHANGELOG.md](CHANGELOG.md)。注意 0.2.0 修复了三处"门禁静默失效"的问题：
+在 0.1.0 下会被拦截的临界对比，现在可能放行。
 
 ## 许可证
 

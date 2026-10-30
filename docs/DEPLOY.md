@@ -25,7 +25,7 @@ Add to `pyproject.toml`:
 ```toml
 [project.optional-dependencies]
 llm = ["litellm>=1.0"]
-web = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "jinja2>=3.1"]
+web = ["fastapi>=0.110", "uvicorn>=0.29", "jinja2>=3.1"]
 ```
 
 That's the complete list. The existing deps (`opentelemetry-api`,

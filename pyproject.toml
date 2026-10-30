@@ -4,9 +4,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-eval"
-version = "0.1.0"
+version = "0.2.0"
 description = "Regression evaluation harness for LLM agents: OTel tracing, SQLite storage, rule assertions, CI gate"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.10"
+keywords = ["llm", "agents", "evaluation", "testing", "ci", "opentelemetry"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = [
     "opentelemetry-api>=1.25",
     "opentelemetry-sdk>=1.25",
@@ -15,7 +27,7 @@ dependencies = [
 
 [project.optional-dependencies]
 llm = ["litellm>=1.0"]
-web = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "jinja2>=3.1"]
+web = ["fastapi>=0.110", "uvicorn>=0.29", "jinja2>=3.1"]
 
 [project.scripts]
 agent-eval = "agent_eval.cli:main"
