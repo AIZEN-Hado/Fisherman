@@ -50,6 +50,10 @@ CREATE TABLE IF NOT EXISTS calibrations (
     details     TEXT NOT NULL,
     created_at  TEXT NOT NULL
 );
+
+-- Every hot query filters on one of these two columns.
+CREATE INDEX IF NOT EXISTS idx_case_results_run ON case_results(run_id);
+CREATE INDEX IF NOT EXISTS idx_spans_trace ON spans(trace_id);
 """
 
 
@@ -64,6 +68,9 @@ class Storage:
         self._conn.row_factory = sqlite3.Row
         self._lock = threading.Lock()
         with self._lock:
+            # WAL: spans commit one-per-insert, so with --concurrency N every
+            # worker otherwise serializes behind a rollback-journal fsync.
+            self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.executescript(SCHEMA)
             self._migrate()
 

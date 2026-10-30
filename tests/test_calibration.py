@@ -4,6 +4,7 @@ import pytest
 import yaml
 
 from agent_eval.calibration import (
+    GoldenItem,
     load_golden,
     run_calibration,
     store_calibration,
@@ -85,3 +86,33 @@ class TestStoreCalibration:
         assert g3["agree"] is False
         assert g3["label"] is False
         assert g3["judge_pass"] is True
+
+
+class TestConcurrency:
+    def test_parallel_preserves_input_order(self):
+        """as_completed order is nondeterministic; results must follow input order."""
+        items = [
+            GoldenItem(id=f"g{i}", input="in", output=f"out{i}", rubric="r", label=True)
+            for i in range(10)
+        ]
+        judge = Judge(StubBackend(), backend_name="stub")
+        report = run_calibration(items, judge, concurrency=4)
+        assert [r.item.id for r in report.items] == [f"g{i}" for i in range(10)]
+
+    def test_parallel_matches_serial(self):
+        items = [
+            GoldenItem(id=f"g{i}", input="in", output=f"out{i}", rubric="r", label=i % 2 == 0)
+            for i in range(8)
+        ]
+        judge = Judge(StubBackend(), backend_name="stub")
+        serial = run_calibration(items, judge, concurrency=1)
+        parallel = run_calibration(items, judge, concurrency=4)
+        assert serial.metrics == parallel.metrics
+        assert [r.verdict.passed for r in serial.items] == [
+            r.verdict.passed for r in parallel.items
+        ]
+
+    def test_rejects_bad_concurrency(self):
+        judge = Judge(StubBackend(), backend_name="stub")
+        with pytest.raises(ValueError, match="concurrency must be >= 1"):
+            run_calibration([], judge, concurrency=0)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -58,11 +59,34 @@ def load_golden(path: str | Path) -> list[GoldenItem]:
     return items
 
 
-def run_calibration(items: list[GoldenItem], judge: Judge) -> CalibrationReport:
-    results = [
-        CalibrationItem(item, judge.judge(item.input, item.output, item.rubric))
-        for item in items
-    ]
+# Below this many golden items, kappa is too noisy to justify gating on.
+MIN_GOLDEN_ITEMS = 20
+
+
+def run_calibration(
+    items: list[GoldenItem], judge: Judge, concurrency: int = 1
+) -> CalibrationReport:
+    """Score a judge against human labels.
+
+    Same threading model as run_cases: judge calls are IO-bound, so a golden
+    set of any size would otherwise be one sequential round-trip per item.
+    Results keep input order regardless of completion order.
+    """
+    if concurrency < 1:
+        raise ValueError("concurrency must be >= 1")
+
+    def _judge(item: GoldenItem) -> CalibrationItem:
+        return CalibrationItem(item, judge.judge(item.input, item.output, item.rubric))
+
+    if concurrency == 1 or len(items) < 2:
+        results = [_judge(item) for item in items]
+    else:
+        results = [None] * len(items)
+        with ThreadPoolExecutor(max_workers=concurrency) as pool:
+            futures = {pool.submit(_judge, item): i for i, item in enumerate(items)}
+            for fut in as_completed(futures):
+                results[futures[fut]] = fut.result()
+
     metrics = calibration_metrics(
         [r.item.label for r in results],
         [r.verdict.passed for r in results],

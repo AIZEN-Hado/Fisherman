@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 
-from .calibration import load_golden, run_calibration, store_calibration
+from .calibration import MIN_GOLDEN_ITEMS, load_golden, run_calibration, store_calibration
 from .diff import diff_runs
 from .distill import distill_cases, parse_since, render_cases_yaml
 from .judge import Judge, build_backend
@@ -177,7 +177,7 @@ def _cmd_calibrate(args) -> int:
     storage = Storage(args.db)
     try:
         items = load_golden(args.golden)
-        report = run_calibration(items, judge)
+        report = run_calibration(items, judge, concurrency=args.concurrency)
         cal_id = store_calibration(storage, report, judge.backend_name, args.golden)
 
         print(f"calibration #{cal_id}  judge={judge.backend_name}  golden={args.golden}\n")
@@ -202,6 +202,14 @@ def _cmd_calibrate(args) -> int:
             print(
                 "WARNING: kappa < 0.6 — this judge disagrees with humans too often;"
                 " do not trust it as a CI gate until its prompt is improved."
+            )
+        # kappa over a handful of items carries no more information than a coin
+        # flip, but prints with the same authority as kappa over hundreds.
+        if int(m["n"]) < MIN_GOLDEN_ITEMS:
+            print(
+                f"WARNING: only {int(m['n'])} golden items (< {MIN_GOLDEN_ITEMS})."
+                " kappa is too noisy at this sample size to justify gating on;"
+                " treat it as a smoke test and label more items."
             )
         return 0
     finally:
@@ -421,6 +429,12 @@ def main(argv: list[str] | None = None) -> int:
     cal_p = sub.add_parser("calibrate", help="measure judge agreement with human labels")
     cal_p.add_argument("--golden", required=True, help="path to golden set YAML file")
     cal_p.add_argument("--db", default="eval.db")
+    cal_p.add_argument(
+        "--concurrency",
+        type=int,
+        default=1,
+        help="parallel judge calls; bound it to your model plan's rate limit",
+    )
     _add_judge_args(cal_p, required=True)
     cal_p.set_defaults(func=_cmd_calibrate)
 
