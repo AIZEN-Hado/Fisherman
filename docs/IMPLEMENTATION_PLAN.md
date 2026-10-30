@@ -3,8 +3,9 @@
 Closing the gaps in `docs/IMPROVEMENTS.md`, in dependency order. Each phase
 ends with the full suite green, so every phase is independently shippable.
 
-Baseline: commit `f210b7d`, 249 tests passing. A git repo was initialized first
-— the project had no version control, so nothing was revertible.
+Status: **all four phases complete** — 292 tests passing (from 249). Baseline
+commit `f210b7d`; a git repo was initialized first, since the project had no
+version control and nothing was revertible.
 
 | Phase | Theme | Why this order |
 |---|---|---|
