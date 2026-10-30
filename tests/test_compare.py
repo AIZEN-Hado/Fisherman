@@ -1,0 +1,149 @@
+"""The gate's decision logic, shared by the CLI and the dashboard."""
+
+from __future__ import annotations
+
+import pytest
+
+from agent_eval.compare import (
+    IMPROVEMENT,
+    NO_CHANGE,
+    REGRESSION,
+    compare_runs,
+    per_case_pass_rate,
+)
+from agent_eval.storage import Storage
+
+
+def _seed(path, run_id, rates):
+    """rates: {case_id: n_passing_of_2_samples}"""
+    storage = Storage(path)
+    try:
+        for case_id, n_pass in rates.items():
+            for sample_idx in range(2):
+                storage.record_case_result(
+                    run_id=run_id, case_id=case_id, passed=sample_idx < n_pass,
+                    output="o", assertions=[], trace_id="t",
+                    duration_ms=1.0, cost_usd=0.0, sample_idx=sample_idx,
+                )
+    finally:
+        storage.close()
+
+
+@pytest.fixture
+def db(tmp_path):
+    return str(tmp_path / "cmp.db")
+
+
+class TestPerCasePassRate:
+    def test_averages_samples(self):
+        rows = [
+            {"case_id": "a", "passed": 1},
+            {"case_id": "a", "passed": 0},
+            {"case_id": "b", "passed": 1},
+        ]
+        assert per_case_pass_rate(rows) == {"a": 0.5, "b": 1.0}
+
+
+class TestCompareRuns:
+    def test_detects_significant_regression(self, db):
+        cases = {f"c{i}": 2 for i in range(8)}
+        _seed(db, "A", cases)
+        _seed(db, "B", {k: 0 for k in cases})
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        assert cmp.regression_flips == 8
+        assert cmp.improvement_flips == 0
+        assert cmp.verdict == REGRESSION
+        assert cmp.blocks is True
+        assert cmp.exit_code == 2
+
+    def test_detects_significant_improvement(self, db):
+        cases = {f"c{i}": 0 for i in range(8)}
+        _seed(db, "A", cases)
+        _seed(db, "B", {k: 2 for k in cases})
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        assert cmp.verdict == IMPROVEMENT
+        assert cmp.blocks is False
+        assert cmp.exit_code == 0
+
+    def test_identical_runs_are_no_change(self, db):
+        cases = {f"c{i}": 2 for i in range(8)}
+        _seed(db, "A", cases)
+        _seed(db, "B", cases)
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        assert cmp.verdict == NO_CHANGE
+        assert cmp.p_value == 1.0
+        assert cmp.mean_diff == 0.0
+
+    def test_mcnemar_alone_gates_even_when_ci_excludes_zero(self, db):
+        """Three cases drop 1.00 -> 0.50.
+
+        Every bootstrap resample yields -0.5 so the CI excludes zero, but only
+        3 discordant pairs gives p=0.25. OR-ing the two tests would block here
+        and inflate the false-block rate above alpha.
+        """
+        _seed(db, "A", {"c1": 2, "c2": 2, "c3": 2})
+        _seed(db, "B", {"c1": 1, "c2": 1, "c3": 1})
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        assert cmp.mean_diff == pytest.approx(-0.5)
+        assert cmp.ci_low == pytest.approx(-0.5)
+        assert cmp.ci_high == pytest.approx(-0.5)
+        assert cmp.p_value == pytest.approx(0.25)
+        assert cmp.significant is False
+        assert cmp.blocks is False
+
+    def test_alpha_is_respected(self, db):
+        _seed(db, "A", {"c1": 2, "c2": 2, "c3": 2})
+        _seed(db, "B", {"c1": 1, "c2": 1, "c3": 1})
+        storage = Storage(db)
+        try:
+            lenient = compare_runs(storage, "A", "B", alpha=0.5)
+            strict = compare_runs(storage, "A", "B", alpha=0.05)
+        finally:
+            storage.close()
+        assert lenient.blocks is True   # p=0.25 < 0.5
+        assert strict.blocks is False   # p=0.25 > 0.05
+
+    def test_missing_run_raises_lookup_error(self, db):
+        _seed(db, "A", {"c1": 2})
+        storage = Storage(db)
+        try:
+            with pytest.raises(LookupError, match="no case results for run B"):
+                compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+
+    def test_no_common_cases_raises_lookup_error(self, db):
+        _seed(db, "A", {"only_in_a": 2})
+        _seed(db, "B", {"only_in_b": 2})
+        storage = Storage(db)
+        try:
+            with pytest.raises(LookupError, match="no cases in common"):
+                compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+
+    def test_only_common_cases_are_compared(self, db):
+        _seed(db, "A", {"shared": 2, "a_only": 2})
+        _seed(db, "B", {"shared": 0, "b_only": 0})
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        assert [d.case_id for d in cmp.deltas] == ["shared"]

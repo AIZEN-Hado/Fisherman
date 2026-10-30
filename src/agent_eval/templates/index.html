@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}agent-eval — CI for LLM agents{% endblock %}
+{% block body %}
+<h1>CI for LLM agents</h1>
+<p class="sub" style="font-size: 1.05rem; max-width: 42rem">
+  Change the prompt, swap the model, edit a tool, refactor the loop: replay the
+  eval suite and let statistics decide whether anything got worse — or whether
+  it is just noise.
+</p>
+
+<pre style="margin: 1.5rem 0">any agent change → run eval suite (baseline vs candidate) → McNemar + bootstrap → merge or block</pre>
+
+<div class="card" style="margin: 1.5rem 0">
+  <strong>The problem.</strong> Unit tests don't work on agents. Behavior is
+  probabilistic, multi-turn and tool-driven, so the same input gives different
+  output and a single run proves nothing. agent-eval runs every case k times,
+  turns pass/fail into a pass <em>rate</em>, and compares two runs with a paired
+  statistical test. The gate blocks <em>significant</em> regressions and exits 2.
+</div>
+
+<h2>See it work</h2>
+<p class="sub">
+  This dashboard is loaded with a recorded demo: a baseline agent and a
+  deliberately regressed one.
+</p>
+<ul>
+  <li><a href="/compare?a=baseline&amp;b=candidate"><strong>The gate verdict</strong></a>
+      — McNemar + bootstrap, and whether CI would block the merge</li>
+  <li><a href="/diff?a=baseline&amp;b=candidate">Trajectory diff</a>
+      — <em>where</em> behavior changed, not just that it did</li>
+  <li><a href="/runs">Run history</a> — per-case pass rates, cost, failed assertions</li>
+  <li><a href="/calibration">Judge calibration</a> — how the judge scores against humans</li>
+</ul>
+
+<h2>What it checks</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Layer</th><th>Checks</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Deterministic rules</strong><br><span class="sub">cheap, no model call</span></td>
+        <td><code>output_contains</code>, <code>output_not_contains</code>,
+            <code>output_matches</code>, <code>tool_called</code>,
+            <code>max_turns</code>, <code>max_cost_usd</code>,
+            <code>max_latency_ms</code>, <code>command_exit</code>,
+            <code>file_diff_max_files</code></td></tr>
+    <tr><td><strong>LLM-as-judge</strong><br><span class="sub">semantic quality</span></td>
+        <td>Rubric-scored verdicts — and the judge itself is calibrated against
+            human labels (accuracy, Cohen's kappa, FPR/FNR) before it is
+            trusted as a gate</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Beyond static cases</h2>
+<ul>
+  <li><strong>Simulated users with hidden goals.</strong> Multi-turn rollouts
+      against personas, including adversarial ones. For an attacker persona the
+      agent passes when the attacker's goal <em>fails</em> — so prompt-injection
+      resistance becomes a measurable, gateable number.</li>
+  <li><strong>Coding agents.</strong> A case can carry a repo fixture; each
+      sample runs in a fresh copy and assertions check the final workspace
+      state — the SWE-bench FAIL_TO_PASS pattern.</li>
+  <li><strong>Observability as substrate.</strong> Every run emits OpenTelemetry
+      spans to SQLite. That is what makes tool, cost and trajectory assertions
+      possible — and lets recorded traces be distilled back into new cases.</li>
+</ul>
+
+<h2>Honest about its own limits</h2>
+<p class="sub" style="max-width: 42rem">
+  The judge is scored before it is trusted, and refuses to be gated on below
+  kappa 0.6 or under 20 golden items. Cost budgets <em>fail</em> rather than
+  pass when a model's price is unknown, because a budget checked against an
+  unknown number is not a check. McNemar alone decides the verdict; the
+  bootstrap CI is reported as effect size, because using both as gates would
+  inflate the false-block rate above the stated alpha.
+</p>
+{% endblock %}

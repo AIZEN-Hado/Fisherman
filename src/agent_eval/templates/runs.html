@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}runs · agent-eval{% endblock %}
+{% block body %}
+<h1>Runs</h1>
+<p class="sub">Every recorded eval run, newest first. Pick two to compare.</p>
+{% if runs %}
+<div class="scroll"><table>
+  <thead><tr>
+    <th>When</th><th>Run</th><th>Agent</th><th>Cases</th><th>Passed</th>
+  </tr></thead>
+  <tbody>
+  {% for r in runs %}
+    <tr>
+      <td class="num">{{ r.created_at[:19].replace("T", " ") }}</td>
+      <td><a href="/runs/{{ r.run_id }}"><code>{{ r.run_id }}</code></a></td>
+      <td><code>{{ r.agent }}</code></td>
+      <td class="num">{{ r.total }}</td>
+      <td class="num {{ 'pass' if r.passed == r.total else 'fail' }}">
+        {{ r.passed }}/{{ r.total }}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if runs | length >= 2 %}
+<h2>Compare</h2>
+<p class="sub">
+  <a href="/compare?a={{ runs[-1].run_id }}&amp;b={{ runs[0].run_id }}">statistical gate</a>
+  ·
+  <a href="/diff?a={{ runs[-1].run_id }}&amp;b={{ runs[0].run_id }}">trajectory diff</a>
+  — oldest vs newest. Edit <code>?a=</code> and <code>?b=</code> for any pair.
+</p>
+{% endif %}
+{% else %}
+<p class="empty">No runs recorded yet. Run <code>agent-eval run</code> first.</p>
+{% endif %}
+{% endblock %}

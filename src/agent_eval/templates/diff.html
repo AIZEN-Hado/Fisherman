@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}diff {{ run_a }} → {{ run_b }} · agent-eval{% endblock %}
+{% block body %}
+<h1>Trajectory diff</h1>
+<p class="sub">
+  <code>{{ run_a }}</code> → <code>{{ run_b }}</code> ·
+  {{ changed | length }} of {{ total }} cases changed
+</p>
+{% if changed %}
+{% for d in changed %}
+  <h2><code>{{ d.case_id }}</code>
+    <span class="sub">pass rate {{ "%.2f"|format(d.pass_rate_a) }} →
+    {{ "%.2f"|format(d.pass_rate_b) }}</span></h2>
+  {% if d.tool_diff %}
+    <div class="sub">Tool call sequence</div>
+    <pre>{% for line in d.tool_diff %}{{ line }}
+{% endfor %}</pre>
+  {% endif %}
+  {% if d.output_diff %}
+    <div class="sub">Output</div>
+    <pre>{% for line in d.output_diff %}{{ line }}
+{% endfor %}</pre>
+  {% endif %}
+{% endfor %}
+{% else %}
+<p class="empty">No case changed behavior between these runs.</p>
+{% endif %}
+<p class="sub"><a href="/compare?a={{ run_a }}&amp;b={{ run_b }}">← back to the gate verdict</a></p>
+{% endblock %}

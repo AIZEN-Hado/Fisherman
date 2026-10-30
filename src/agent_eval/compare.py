@@ -1,0 +1,117 @@
+"""Statistical comparison of two runs — the CI gate's decision logic.
+
+Shared by `agent-eval compare` and the web dashboard so the verdict shown in a
+browser is computed by exactly the same code that blocks a merge.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .stats import mcnemar_exact, paired_bootstrap
+from .storage import Storage
+
+# Verdicts, in gate terms.
+REGRESSION = "regression"
+IMPROVEMENT = "improvement"
+NO_CHANGE = "no_change"
+
+
+@dataclass
+class CaseDelta:
+    case_id: str
+    rate_a: float
+    rate_b: float
+
+    @property
+    def changed(self) -> bool:
+        return self.rate_a != self.rate_b
+
+
+@dataclass
+class Comparison:
+    run_a: str
+    run_b: str
+    deltas: list[CaseDelta]
+    mean_diff: float
+    ci_low: float
+    ci_high: float
+    p_value: float
+    regression_flips: int
+    improvement_flips: int
+    alpha: float
+
+    @property
+    def significant(self) -> bool:
+        """McNemar alone decides significance.
+
+        OR-ing the exact test with "bootstrap CI excludes zero" is two chances
+        to declare significance, which pushes the real false-block rate above
+        `alpha`. The CI is reported as effect size instead.
+        """
+        return self.p_value < self.alpha
+
+    @property
+    def verdict(self) -> str:
+        if not self.significant:
+            return NO_CHANGE
+        if self.mean_diff < 0:
+            return REGRESSION
+        if self.mean_diff > 0:
+            return IMPROVEMENT
+        return NO_CHANGE
+
+    @property
+    def blocks(self) -> bool:
+        """Whether the CI gate would block the merge (exit code 2)."""
+        return self.verdict == REGRESSION
+
+    @property
+    def exit_code(self) -> int:
+        return 2 if self.blocks else 0
+
+
+def per_case_pass_rate(rows: list[dict]) -> dict[str, float]:
+    rates: dict[str, list[bool]] = {}
+    for r in rows:
+        rates.setdefault(r["case_id"], []).append(bool(r["passed"]))
+    return {cid: sum(v) / len(v) for cid, v in rates.items()}
+
+
+def compare_runs(storage: Storage, run_a: str, run_b: str, alpha: float = 0.05) -> Comparison:
+    """Compare two recorded runs.
+
+    Raises LookupError when a run has no results or the two share no cases —
+    callers map that to their own "nothing to compare" handling.
+    """
+    rows_a = storage.get_run_results(run_a)
+    rows_b = storage.get_run_results(run_b)
+    if not rows_a or not rows_b:
+        missing = run_a if not rows_a else run_b
+        raise LookupError(f"no case results for run {missing}")
+
+    rates_a = per_case_pass_rate(rows_a)
+    rates_b = per_case_pass_rate(rows_b)
+    common = sorted(set(rates_a) & set(rates_b))
+    if not common:
+        raise LookupError("runs have no cases in common")
+
+    va = [rates_a[c] for c in common]
+    vb = [rates_b[c] for c in common]
+    # A "flip" is a case that was fully passing and no longer is, or vice versa.
+    b_flips = sum(1 for a, b in zip(va, vb) if a == 1.0 and b < 1.0)
+    c_flips = sum(1 for a, b in zip(va, vb) if a < 1.0 and b == 1.0)
+    mean_diff, lo, hi = paired_bootstrap(va, vb)
+
+    return Comparison(
+        run_a=run_a,
+        run_b=run_b,
+        deltas=[CaseDelta(c, rates_a[c], rates_b[c]) for c in common],
+        mean_diff=mean_diff,
+        ci_low=lo,
+        ci_high=hi,
+        p_value=mcnemar_exact(b_flips, c_flips),
+        regression_flips=b_flips,
+        improvement_flips=c_flips,
+        alpha=alpha,
+    )

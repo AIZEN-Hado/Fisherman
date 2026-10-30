@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}agent-eval{% endblock %}</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --fg: #1a1a18; --dim: #6b6b66; --line: #e2e2dd;
+    --card: #fff; --pass: #1a7f47; --fail: #c0392b; --accent: #2d5bd7;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16161a; --fg: #e8e8e4; --dim: #9a9a94; --line: #2c2c33;
+      --card: #1d1d22; --pass: #4ec37f; --fail: #ef6a5a; --accent: #7fa0f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg); line-height: 1.55;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+  header { border-bottom: 1px solid var(--line); margin-bottom: 1.75rem; }
+  header .wrap { padding-bottom: .75rem; padding-top: 1.25rem; }
+  nav { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .9rem; }
+  nav a { color: var(--dim); text-decoration: none; }
+  nav a:hover, nav a.on { color: var(--fg); }
+  .brand { font-weight: 650; letter-spacing: -.01em; font-size: 1.05rem; }
+  .brand a { color: var(--fg); text-decoration: none; }
+  a { color: var(--accent); }
+  h1 { font-size: 1.5rem; letter-spacing: -.02em; margin: 0 0 .3rem; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .6rem; }
+  .sub { color: var(--dim); font-size: .92rem; margin: 0 0 1.5rem; }
+  code, .mono { font-family: var(--mono); font-size: .86em; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .scroll { overflow-x: auto; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--dim); font-size: .8rem;
+       text-transform: uppercase; letter-spacing: .04em; }
+  tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .pass { color: var(--pass); font-weight: 600; }
+  .fail { color: var(--fail); font-weight: 600; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .card { background: var(--card); border: 1px solid var(--line);
+          border-radius: 10px; padding: 1rem 1.15rem; }
+  .banner { border-radius: 10px; padding: 1.1rem 1.25rem; margin: 0 0 1.5rem;
+            border: 1px solid; font-weight: 600; }
+  .banner.block { background: color-mix(in srgb, var(--fail) 12%, transparent);
+                  border-color: var(--fail); color: var(--fail); }
+  .banner.ok { background: color-mix(in srgb, var(--pass) 12%, transparent);
+               border-color: var(--pass); color: var(--pass); }
+  .banner .why { display: block; font-weight: 400; color: var(--fg);
+                 opacity: .8; font-size: .88rem; margin-top: .35rem; }
+  .stats { display: flex; gap: 2rem; flex-wrap: wrap; margin: 0 0 1.5rem; }
+  .stat .k { color: var(--dim); font-size: .76rem; text-transform: uppercase;
+             letter-spacing: .04em; }
+  .stat .v { font-family: var(--mono); font-size: 1.15rem;
+             font-variant-numeric: tabular-nums; }
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+        padding: .75rem .9rem; overflow-x: auto; font-family: var(--mono);
+        font-size: .82rem; margin: .4rem 0; }
+  .empty { color: var(--dim); font-style: italic; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
+           color: var(--dim); font-size: .82rem; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><a href="/">agent-eval</a></div>
+  <nav>
+    <a href="/runs">runs</a>
+    <a href="/calibration">judge calibration</a>
+    <a href="https://github.com">source</a>
+  </nav>
+</div></header>
+<div class="wrap">
+{% block body %}{% endblock %}
+<footer>
+  Read-only dashboard over a recorded eval database. Verdicts are computed by the
+  same code path as the CI gate.
+</footer>
+</div>
+</body>
+</html>

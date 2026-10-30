@@ -8,12 +8,12 @@ import sys
 from pathlib import Path
 
 from .calibration import MIN_GOLDEN_ITEMS, load_golden, run_calibration, store_calibration
+from .compare import IMPROVEMENT, REGRESSION, compare_runs
 from .diff import diff_runs
 from .distill import distill_cases, parse_since, render_cases_yaml
 from .judge import Judge, build_backend
 from .runner import load_cases, run_cases
 from .simulation import load_scenarios, run_scenarios
-from .stats import mcnemar_exact, paired_bootstrap
 from .storage import Storage
 from .tracing import init_tracing
 
@@ -219,57 +219,29 @@ def _cmd_calibrate(args) -> int:
 def _cmd_compare(args) -> int:
     storage = Storage(args.db)
     try:
-        rows_a = storage.get_run_results(args.run_a)
-        rows_b = storage.get_run_results(args.run_b)
-        if not rows_a or not rows_b:
-            missing = args.run_a if not rows_a else args.run_b
-            print(f"no case results for run {missing}")
+        try:
+            cmp = compare_runs(storage, args.run_a, args.run_b, alpha=args.alpha)
+        except LookupError as e:
+            print(e)
             return 1
 
-        def per_case_pass_rate(rows):
-            rates: dict[str, list[bool]] = {}
-            for r in rows:
-                rates.setdefault(r["case_id"], []).append(bool(r["passed"]))
-            return {cid: sum(v) / len(v) for cid, v in rates.items()}
-
-        rates_a = per_case_pass_rate(rows_a)
-        rates_b = per_case_pass_rate(rows_b)
-        common = sorted(set(rates_a) & set(rates_b))
-        if not common:
-            print("runs have no cases in common")
-            return 1
-
-        va = [rates_a[c] for c in common]
-        vb = [rates_b[c] for c in common]
-        b_flips = sum(1 for a, b in zip(va, vb) if a == 1.0 and b < 1.0)
-        c_flips = sum(1 for a, b in zip(va, vb) if a < 1.0 and b == 1.0)
-        p_value = mcnemar_exact(b_flips, c_flips)
-        mean_diff, lo, hi = paired_bootstrap(va, vb)
-
-        print(f"compare  A={args.run_a} -> B={args.run_b}  ({len(common)} common cases)\n")
-        for cid in common:
-            arrow = "" if rates_a[cid] == rates_b[cid] else "  <- changed"
-            print(f"  {cid}  {rates_a[cid]:.2f} -> {rates_b[cid]:.2f}{arrow}")
+        print(f"compare  A={cmp.run_a} -> B={cmp.run_b}  ({len(cmp.deltas)} common cases)\n")
+        for d in cmp.deltas:
+            arrow = "  <- changed" if d.changed else ""
+            print(f"  {d.case_id}  {d.rate_a:.2f} -> {d.rate_b:.2f}{arrow}")
         print(
-            f"\nmean pass-rate delta (B-A): {mean_diff:+.3f}  95% CI [{lo:+.3f}, {hi:+.3f}]"
-            f"  (effect size)"
-            f"\nMcNemar: {b_flips} regression flips vs {c_flips} improvement flips,"
-            f" p={p_value:.4f}  (gate)"
+            f"\nmean pass-rate delta (B-A): {cmp.mean_diff:+.3f}"
+            f"  95% CI [{cmp.ci_low:+.3f}, {cmp.ci_high:+.3f}]  (effect size)"
+            f"\nMcNemar: {cmp.regression_flips} regression flips vs"
+            f" {cmp.improvement_flips} improvement flips, p={cmp.p_value:.4f}  (gate)"
         )
-        # McNemar alone decides significance. Previously this OR-ed the exact test
-        # with "bootstrap CI excludes zero", which is two chances to declare
-        # significance and pushes the real false-block rate above the printed
-        # alpha — unacceptable for a gate whose claim is "blocks regressions, not
-        # noise". The CI stays in the output as effect size.
-        significant = p_value < args.alpha
-        if mean_diff < 0 and significant:
-            print(f"verdict: SIGNIFICANT REGRESSION (alpha={args.alpha}) — gate would BLOCK")
-            return 2
-        if mean_diff > 0 and significant:
-            print(f"verdict: SIGNIFICANT IMPROVEMENT (alpha={args.alpha})")
+        if cmp.verdict == REGRESSION:
+            print(f"verdict: SIGNIFICANT REGRESSION (alpha={cmp.alpha}) — gate would BLOCK")
+        elif cmp.verdict == IMPROVEMENT:
+            print(f"verdict: SIGNIFICANT IMPROVEMENT (alpha={cmp.alpha})")
         else:
-            print(f"verdict: no significant change (alpha={args.alpha}) — gate would PASS")
-        return 0
+            print(f"verdict: no significant change (alpha={cmp.alpha}) — gate would PASS")
+        return cmp.exit_code
     finally:
         storage.close()
 

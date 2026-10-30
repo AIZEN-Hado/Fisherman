@@ -62,12 +62,26 @@ def _now() -> str:
 
 
 class Storage:
-    def __init__(self, db_path: str):
+    def __init__(self, db_path: str, read_only: bool = False):
+        """Open the trace DB.
+
+        read_only opens with SQLite's `mode=ro` and skips schema setup, so a
+        reader (e.g. the web dashboard) cannot mutate an existing DB even
+        through a bug. The file must already exist.
+        """
         self.db_path = db_path
-        self._conn = sqlite3.connect(db_path, check_same_thread=False)
+        self.read_only = read_only
+        if read_only:
+            self._conn = sqlite3.connect(
+                f"file:{db_path}?mode=ro", uri=True, check_same_thread=False
+            )
+        else:
+            self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._lock = threading.Lock()
         with self._lock:
+            if read_only:
+                return
             # WAL: spans commit one-per-insert, so with --concurrency N every
             # worker otherwise serializes behind a rollback-journal fsync.
             self._conn.execute("PRAGMA journal_mode=WAL")

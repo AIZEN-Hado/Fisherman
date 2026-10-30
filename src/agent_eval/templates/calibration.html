@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}judge calibration · agent-eval{% endblock %}
+{% block body %}
+<h1>Judge calibration</h1>
+<p class="sub">
+  The judge is evaluated too. Each run scores an LLM judge against human labels
+  before it is trusted as a merge gate.
+</p>
+{% if calibrations %}
+{% for c in calibrations %}
+  {% set m = c.metrics %}
+  <h2><code>{{ c.judge }}</code>
+    <span class="sub">{{ c.golden_path }} · {{ c.created_at[:19].replace("T", " ") }}</span></h2>
+  <div class="stats">
+    <div class="stat"><div class="k">Accuracy</div>
+      <div class="v">{{ "%.2f"|format(m.accuracy) }}</div></div>
+    <div class="stat"><div class="k">Cohen's kappa</div>
+      <div class="v {{ 'fail' if m.kappa < 0.6 else 'pass' }}">
+        {{ "%.2f"|format(m.kappa) }}</div></div>
+    <div class="stat"><div class="k">FPR</div>
+      <div class="v">{{ "%.2f"|format(m.fpr) }}</div></div>
+    <div class="stat"><div class="k">FNR</div>
+      <div class="v">{{ "%.2f"|format(m.fnr) }}</div></div>
+    <div class="stat"><div class="k">Items</div>
+      <div class="v">{{ m.n | int }}</div></div>
+  </div>
+  {% if m.kappa < 0.6 %}
+    <div class="banner block">kappa &lt; 0.6 — do not gate on this judge
+      <span class="why">It disagrees with humans too often. Improve the judge
+      prompt before trusting its verdicts in CI.</span></div>
+  {% endif %}
+  {% if (m.n | int) < 20 %}
+    <div class="banner block">Only {{ m.n | int }} golden items
+      <span class="why">kappa is too noisy at this sample size to justify
+      gating. Treat it as a smoke test and label more items.</span></div>
+  {% endif %}
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>Item</th><th>Human</th><th>Judge</th>
+      <th>Score</th><th>Rationale</th></tr></thead>
+    <tbody>
+    {% for d in c.details %}
+      <tr>
+        <td class="{{ 'pass' if d.agree else 'fail' }}">
+          {{ "ok" if d.agree else "DISAGREE" }}</td>
+        <td><code>{{ d.id }}</code></td>
+        <td>{{ "pass" if d.label else "fail" }}</td>
+        <td>{{ "pass" if d.judge_pass else "fail" }}</td>
+        <td class="num">{{ "%.2f"|format(d.score) }}</td>
+        <td class="sub">{{ d.rationale }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+{% endfor %}
+{% else %}
+<p class="empty">No calibrations recorded. Run <code>agent-eval calibrate</code>.</p>
+{% endif %}
+{% endblock %}
