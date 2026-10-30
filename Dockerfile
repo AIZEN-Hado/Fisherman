@@ -7,7 +7,10 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src/ src/
 COPY examples/ examples/
-RUN pip install --no-cache-dir -e ".[web]"
+# Not editable: an image wants the package in site-packages, not an egg-link
+# that needs setuptools at runtime. Generous timeout/retries because a slow or
+# flaky package index is the most common build failure.
+RUN pip install --no-cache-dir --timeout 120 --retries 10 ".[web]"
 
 # `python -m` (not the agent-eval script) so WORKDIR lands on sys.path and
 # `examples.*` resolves — examples/ is not an installed package.
