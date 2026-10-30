@@ -13,7 +13,6 @@ import pytest
 
 from examples import kimi_coding_agent as kca
 
-
 BUGGY_CALC = """def add(a, b):
     return a - b  # BUG: should be a + b
 

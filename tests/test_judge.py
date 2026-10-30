@@ -1,4 +1,3 @@
-import json
 
 import pytest
 
@@ -6,7 +5,6 @@ from agent_eval.assertions import CaseContext
 from agent_eval.judge import (
     Judge,
     JudgeAssertion,
-    JudgeVerdict,
     LiteLLMBackend,
     StubBackend,
     build_backend,

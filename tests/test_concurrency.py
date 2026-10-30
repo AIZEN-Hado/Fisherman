@@ -12,7 +12,6 @@ import pytest
 from agent_eval.retry import call_with_retries, is_retryable
 from agent_eval.runner import Case, run_cases
 from agent_eval.simulation import Persona, Scenario, run_scenarios
-from agent_eval.storage import Storage
 
 
 def _make_cases(n: int) -> list[Case]:
@@ -32,7 +31,7 @@ class TestParallelRunCases:
         )
 
         assert [r.case.id for r in parallel.reports] == [c.id for c in cases]
-        for serial_report, parallel_report in zip(serial.reports, parallel.reports):
+        for serial_report, parallel_report in zip(serial.reports, parallel.reports, strict=True):
             assert [s.sample_idx for s in parallel_report.samples] == [0, 1, 2]
             assert [s.output for s in parallel_report.samples] == [
                 s.output for s in serial_report.samples
@@ -101,7 +100,7 @@ class TestParallelRunScenarios:
         )
 
         assert [r.case.id for r in parallel.reports] == [s.id for s in scenarios]
-        for serial_report, parallel_report in zip(serial.reports, parallel.reports):
+        for serial_report, parallel_report in zip(serial.reports, parallel.reports, strict=True):
             assert [s.sample_idx for s in parallel_report.samples] == [0, 1]
             assert [s.output for s in parallel_report.samples] == [
                 s.output for s in serial_report.samples

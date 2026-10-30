@@ -10,6 +10,7 @@ from agent_eval.compare import (
     REGRESSION,
     compare_runs,
     per_case_pass_rate,
+    validate_alpha,
 )
 from agent_eval.storage import Storage
 
@@ -147,3 +148,35 @@ class TestCompareRuns:
         finally:
             storage.close()
         assert [d.case_id for d in cmp.deltas] == ["shared"]
+
+
+class TestValidateAlpha:
+    """A bad alpha must be loud.
+
+    alpha <= 0 makes `p < alpha` unsatisfiable, so the gate silently stops
+    blocking and still prints "no significant change". A CI config typo like
+    `--alpha -0.05` would disable regression blocking indefinitely.
+    """
+
+    @pytest.mark.parametrize("alpha", [0.05, 0.01, 0.5, 0.999])
+    def test_accepts_valid(self, alpha):
+        assert validate_alpha(alpha) == alpha
+
+    @pytest.mark.parametrize("alpha", [0, -0.05, -5, 1, 1.5, 1e400, float("nan")])
+    def test_rejects_invalid(self, alpha):
+        with pytest.raises(ValueError, match="alpha must be"):
+            validate_alpha(alpha)
+
+    def test_compare_runs_rejects_invalid_alpha(self, db):
+        cases = {f"c{i}": 2 for i in range(8)}
+        _seed(db, "A", cases)
+        _seed(db, "B", {k: 0 for k in cases})
+        storage = Storage(db)
+        try:
+            # Without validation this returned a PASS verdict on a total regression.
+            with pytest.raises(ValueError, match=r"alpha must be in \(0, 1\)"):
+                compare_runs(storage, "A", "B", alpha=-5)
+            with pytest.raises(ValueError, match=r"alpha must be in \(0, 1\)"):
+                compare_runs(storage, "A", "B", alpha=0)
+        finally:
+            storage.close()

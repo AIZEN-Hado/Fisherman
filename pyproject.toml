@@ -40,3 +40,19 @@ agent_eval = ["templates/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+# 120 rather than reflowing pre-existing long lines in untouched modules;
+# the value is arbitrary, enforcing it is not.
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I import order, B bugbear, UP pyupgrade.
+# B905 matters most here: a zip() that silently truncates on mismatched
+# lengths would produce confidently wrong statistics.
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Assigning a lambda is fine for a one-line test stub.
+"tests/*" = ["E731"]

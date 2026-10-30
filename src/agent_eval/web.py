@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from .compare import compare_runs
+from .compare import Comparison, compare_runs
 from .diff import diff_runs
 from .storage import Storage
 
@@ -41,6 +42,29 @@ def _storage() -> Storage:
             detail=f"no eval database at {path!r}; set ${DB_ENV_VAR} or run the CLI first",
         )
     return Storage(path, read_only=True)
+
+
+@lru_cache(maxsize=128)
+def _cached_comparison(db: str, stamp: tuple, a: str, b: str, alpha: float) -> Comparison:
+    """Memoized comparison.
+
+    paired_bootstrap is 10k pure-Python resamples and ~97% of this page's cost,
+    but it is deterministic (seed=0), so the same inputs always give the same
+    verdict. `stamp` is the DB's (mtime, size): it is unused in the body and
+    exists only to make the cache self-invalidate when the database changes, so
+    pointing AGENT_EVAL_DB at a DB the CLI is still writing cannot serve a stale
+    verdict.
+    """
+    storage = Storage(db, read_only=True)
+    try:
+        return compare_runs(storage, a, b, alpha=alpha)
+    finally:
+        storage.close()
+
+
+def _db_stamp(path: str) -> tuple:
+    st = Path(path).stat()
+    return (st.st_mtime_ns, st.st_size)
 
 
 def _page(request: Request, template: str, **ctx) -> HTMLResponse:
@@ -104,15 +128,14 @@ def run_detail(request: Request, run_id: str) -> HTMLResponse:
 
 @app.get("/compare", response_class=HTMLResponse)
 def compare(request: Request, a: str, b: str, alpha: float = 0.05) -> HTMLResponse:
-    storage = _storage()
+    _storage().close()  # surfaces the 503 when the database is absent
     try:
-        try:
-            cmp = compare_runs(storage, a, b, alpha=alpha)
-        except LookupError as e:
-            raise HTTPException(status_code=404, detail=str(e)) from e
-        return _page(request, "compare.html", cmp=cmp)
-    finally:
-        storage.close()
+        cmp = _cached_comparison(db_path(), _db_stamp(db_path()), a, b, alpha)
+    except ValueError as e:  # alpha outside (0, 1)
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    except LookupError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    return _page(request, "compare.html", cmp=cmp)
 
 
 @app.get("/diff", response_class=HTMLResponse)

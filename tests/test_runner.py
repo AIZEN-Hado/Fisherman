@@ -2,7 +2,7 @@ import pytest
 import yaml
 from opentelemetry import trace
 
-from agent_eval.assertions import MaxTurns, OutputContains, ToolCalled, build_assertions
+from agent_eval.assertions import MaxTurns, OutputContains, ToolCalled
 from agent_eval.judge import Judge, StubBackend
 from agent_eval.runner import Case, _normalize_agent_result, load_cases, run_cases
 

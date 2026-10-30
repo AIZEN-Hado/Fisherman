@@ -12,7 +12,6 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, Sp
 
 from .storage import Storage
 
-
 logger = logging.getLogger(__name__)
 
 

@@ -166,3 +166,57 @@ class TestReadOnly:
                 storage.record_run("x", "a", "c", 1, 1)
         finally:
             storage.close()
+
+
+class TestAlphaValidation:
+    """An alpha that disables the gate must be a 422, not a silent PASS."""
+
+    @pytest.mark.parametrize("alpha", ["-5", "0", "1.5", "1e400"])
+    def test_invalid_alpha_is_422(self, client, alpha):
+        resp = client.get(f"/compare?a=baseline&b=candidate&alpha={alpha}")
+        assert resp.status_code == 422, resp.text
+
+    def test_valid_alpha_still_works(self, client):
+        resp = client.get("/compare?a=baseline&b=candidate&alpha=0.01")
+        assert resp.status_code == 200
+        assert "GATE WOULD BLOCK" in resp.text
+
+
+class TestComparisonCache:
+    """The /compare bootstrap is memoized; a stale verdict must be impossible."""
+
+    def test_repeated_requests_agree(self, client):
+        first = client.get("/compare?a=baseline&b=candidate")
+        second = client.get("/compare?a=baseline&b=candidate")
+        assert first.status_code == second.status_code == 200
+        assert ("GATE WOULD BLOCK" in first.text) == ("GATE WOULD BLOCK" in second.text)
+
+    def test_cache_invalidates_when_database_changes(self, seeded_db, monkeypatch):
+        from agent_eval import web
+
+        monkeypatch.setenv(web.DB_ENV_VAR, seeded_db)
+        client = TestClient(web.app, raise_server_exceptions=False)
+        assert "GATE WOULD BLOCK" in client.get("/compare?a=baseline&b=candidate").text
+
+        # Make candidate pass everything; the verdict must follow the new data.
+        storage = Storage(seeded_db)
+        try:
+            storage.delete_run_results("candidate")
+            for case_id in ("c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"):
+                for sample_idx in range(2):
+                    storage.record_case_result(
+                        run_id="candidate", case_id=case_id, passed=True, output="o",
+                        assertions=[], trace_id="a" * 32, duration_ms=1.0,
+                        cost_usd=0.0, sample_idx=sample_idx,
+                    )
+        finally:
+            storage.close()
+
+        after = client.get("/compare?a=baseline&b=candidate")
+        assert "GATE WOULD BLOCK" not in after.text, "served a stale cached verdict"
+        assert "GATE WOULD PASS" in after.text
+
+    def test_different_alpha_is_a_different_cache_entry(self, client):
+        assert client.get("/compare?a=baseline&b=candidate&alpha=0.01").status_code == 200
+        assert client.get("/compare?a=baseline&b=candidate&alpha=0.5").status_code == 200
+        assert client.get("/compare?a=baseline&b=candidate&alpha=-1").status_code == 422

@@ -360,3 +360,25 @@ class TestCmdSimulate:
             "--db", db_path, "--judge-backend", "stub",
         ])
         assert rc == 1
+
+
+class TestAlphaValidation:
+    """--alpha outside (0, 1) is a usage error, not a silently disabled gate."""
+
+    @pytest.mark.parametrize("alpha", ["-5", "0", "1", "1.5"])
+    def test_rejected_as_usage_error(self, db_path, alpha):
+        with pytest.raises(SystemExit) as e:
+            main(["compare", "A", "B", "--alpha", alpha, "--db", db_path])
+        assert e.value.code == 2  # argparse usage error
+
+    def test_valid_alpha_accepted(self, tmp_path, db_path, fake_agents, capsys):
+        cases = tmp_path / "c.yaml"
+        cases.write_text(
+            yaml.safe_dump([{"id": "c1", "input": "hi",
+                             "assertions": [{"output_contains": "ok"}]}]),
+            encoding="utf-8",
+        )
+        for run_id in ("A", "B"):
+            main(["run", "--cases", str(cases), "--agent", "fake_agents_mod:good_agent",
+                  "--db", db_path, "--run-id", run_id])
+        assert main(["compare", "A", "B", "--alpha", "0.01", "--db", db_path]) == 0

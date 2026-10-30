@@ -5,10 +5,16 @@ import random
 
 
 def confusion_counts(y_true: list[bool], y_pred: list[bool]) -> dict[str, int]:
-    tp = sum(1 for t, p in zip(y_true, y_pred) if t and p)
-    tn = sum(1 for t, p in zip(y_true, y_pred) if not t and not p)
-    fp = sum(1 for t, p in zip(y_true, y_pred) if not t and p)
-    fn = sum(1 for t, p in zip(y_true, y_pred) if t and not p)
+    """Confusion counts for judge-vs-human labels.
+
+    strict=True on every zip: unequal lengths would otherwise truncate to the
+    shorter list and yield confidently wrong metrics with no error, which is
+    the one thing a calibration number must never do.
+    """
+    tp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t and p)
+    tn = sum(1 for t, p in zip(y_true, y_pred, strict=True) if not t and not p)
+    fp = sum(1 for t, p in zip(y_true, y_pred, strict=True) if not t and p)
+    fn = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t and not p)
     return {"tp": tp, "tn": tn, "fp": fp, "fn": fn}
 
 
@@ -17,7 +23,7 @@ def cohen_kappa(y_true: list[bool], y_pred: list[bool]) -> float:
     n = len(y_true)
     if n == 0:
         return 0.0
-    po = sum(1 for t, p in zip(y_true, y_pred) if t == p) / n
+    po = sum(1 for t, p in zip(y_true, y_pred, strict=True) if t == p) / n
     true_pos = sum(y_true) / n
     pred_pos = sum(y_pred) / n
     pe = true_pos * pred_pos + (1 - true_pos) * (1 - pred_pos)

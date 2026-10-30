@@ -1,9 +1,8 @@
 import hashlib
 import logging
 
-from opentelemetry.sdk.trace.export import SpanExportResult
-
 import pytest
+from opentelemetry.sdk.trace.export import SpanExportResult
 
 from agent_eval.tracing import (
     COST_PER_MTOK,
@@ -35,7 +34,7 @@ class TestPromptVersion:
         assert prompt_version("v1") != prompt_version("v2")
 
     def test_matches_sha256_prefix(self):
-        expected = hashlib.sha256("hello".encode("utf-8")).hexdigest()[:12]
+        expected = hashlib.sha256(b"hello").hexdigest()[:12]
         assert prompt_version("hello") == expected
         assert len(prompt_version("anything")) == 12
 

@@ -1,6 +1,5 @@
 """Distill: rebuild regression cases from recorded traces."""
 
-import pytest
 import yaml
 
 from agent_eval.cli import main

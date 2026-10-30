@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .calibration import MIN_GOLDEN_ITEMS, load_golden, run_calibration, store_calibration
-from .compare import IMPROVEMENT, REGRESSION, compare_runs
+from .compare import IMPROVEMENT, REGRESSION, compare_runs, validate_alpha
 from .diff import diff_runs
 from .distill import distill_cases, parse_since, render_cases_yaml
 from .judge import Judge, build_backend
@@ -71,6 +71,14 @@ def _add_judge_args(p: argparse.ArgumentParser, required: bool) -> None:
         help="judge backend: litellm (real model) or stub (offline, deterministic)",
     )
     p.add_argument("--judge-model", default="gpt-4o-mini", help="model for the litellm backend")
+
+
+def _alpha(value: str) -> float:
+    """argparse type for --alpha, so a bad value is a usage error not a crash."""
+    try:
+        return validate_alpha(float(value))
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
 
 
 def _merge_paths(existing: str | None, new: str) -> str:
@@ -413,7 +421,12 @@ def main(argv: list[str] | None = None) -> int:
     cmp_p = sub.add_parser("compare", help="statistical comparison of two runs (gate logic)")
     cmp_p.add_argument("run_a", help="baseline run id")
     cmp_p.add_argument("run_b", help="candidate run id")
-    cmp_p.add_argument("--alpha", type=float, default=0.05)
+    cmp_p.add_argument(
+        "--alpha",
+        type=_alpha,
+        default=0.05,
+        help="significance level, in (0, 1); default 0.05",
+    )
     cmp_p.add_argument("--db", default="eval.db")
     cmp_p.set_defaults(func=_cmd_compare)
 

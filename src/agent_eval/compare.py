@@ -78,12 +78,34 @@ def per_case_pass_rate(rows: list[dict]) -> dict[str, float]:
     return {cid: sum(v) / len(v) for cid, v in rates.items()}
 
 
+def validate_alpha(alpha: float) -> float:
+    """Reject a significance level that would disable the gate.
+
+    alpha <= 0 makes `p < alpha` unsatisfiable, so the gate can never block and
+    reports "no significant change" on any regression. alpha >= 1 makes it
+    always true, so everything blocks. Both are silent: a typo like
+    `--alpha -0.05` in a CI config would switch regression blocking off and the
+    output would still look normal.
+    """
+    if not isinstance(alpha, (int, float)) or alpha != alpha:  # NaN fails both
+        raise ValueError(f"alpha must be a number in (0, 1), got {alpha!r}")
+    if not 0 < alpha < 1:
+        raise ValueError(
+            f"alpha must be in (0, 1), got {alpha}."
+            " alpha <= 0 can never block a regression and alpha >= 1 blocks"
+            " everything; either silently breaks the gate."
+        )
+    return float(alpha)
+
+
 def compare_runs(storage: Storage, run_a: str, run_b: str, alpha: float = 0.05) -> Comparison:
     """Compare two recorded runs.
 
-    Raises LookupError when a run has no results or the two share no cases —
-    callers map that to their own "nothing to compare" handling.
+    Raises ValueError for an alpha outside (0, 1), and LookupError when a run
+    has no results or the two share no cases — callers map those to their own
+    handling.
     """
+    alpha = validate_alpha(alpha)
     rows_a = storage.get_run_results(run_a)
     rows_b = storage.get_run_results(run_b)
     if not rows_a or not rows_b:
@@ -99,8 +121,8 @@ def compare_runs(storage: Storage, run_a: str, run_b: str, alpha: float = 0.05) 
     va = [rates_a[c] for c in common]
     vb = [rates_b[c] for c in common]
     # A "flip" is a case that was fully passing and no longer is, or vice versa.
-    b_flips = sum(1 for a, b in zip(va, vb) if a == 1.0 and b < 1.0)
-    c_flips = sum(1 for a, b in zip(va, vb) if a < 1.0 and b == 1.0)
+    b_flips = sum(1 for a, b in zip(va, vb, strict=True) if a == 1.0 and b < 1.0)
+    c_flips = sum(1 for a, b in zip(va, vb, strict=True) if a < 1.0 and b == 1.0)
     mean_diff, lo, hi = paired_bootstrap(va, vb)
 
     return Comparison(
