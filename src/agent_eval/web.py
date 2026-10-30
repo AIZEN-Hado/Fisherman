@@ -103,7 +103,27 @@ def html_error(request: Request, exc: StarletteHTTPException):
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    return _page(request, "index.html")
+    """Dashboard home: show the current state of this database, not a pitch.
+
+    Falls back to the explainer only when there is nothing recorded yet, since
+    an empty tool has nothing to show and a first-time reader needs the context.
+    """
+    path = db_path()
+    if not Path(path).exists():
+        return _page(request, "index.html", runs=[], latest=None)
+    storage = Storage(path, read_only=True)
+    try:
+        runs = storage.list_runs()
+        latest = None
+        if len(runs) >= 2:
+            # newest against the next-newest: the comparison you most likely want
+            try:
+                latest = compare_runs(storage, runs[1]["run_id"], runs[0]["run_id"])
+            except (LookupError, ValueError):
+                latest = None
+        return _page(request, "index.html", runs=runs, latest=latest)
+    finally:
+        storage.close()
 
 
 @app.get("/runs", response_class=HTMLResponse)

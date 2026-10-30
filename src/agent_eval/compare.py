@@ -28,6 +28,20 @@ class CaseDelta:
         return self.rate_a != self.rate_b
 
 
+def min_flips_to_block(alpha: float) -> int:
+    """Fewest one-directional flips McNemar can call significant at `alpha`.
+
+    With b regressions and no improvements the exact p-value is 2/2^b, so at
+    alpha=0.05 it takes 6 flips to clear the bar. A suite with fewer cases than
+    that can never block, however badly the agent breaks: 5 of 5 cases failing
+    still gives p=0.0625.
+    """
+    for b in range(1, 64):
+        if mcnemar_exact(b, 0) < alpha:
+            return b
+    return 64
+
+
 @dataclass
 class Comparison:
     run_a: str
@@ -60,6 +74,21 @@ class Comparison:
         if self.mean_diff > 0:
             return IMPROVEMENT
         return NO_CHANGE
+
+    @property
+    def min_flips(self) -> int:
+        """Flips this comparison would need before the gate could ever block."""
+        return min_flips_to_block(self.alpha)
+
+    @property
+    def underpowered(self) -> bool:
+        """True when the suite is too small for McNemar to reach significance.
+
+        The gate cannot block a regression it has no statistical power to
+        detect, and it reports "no significant change" either way — so this has
+        to be surfaced, not inferred.
+        """
+        return len(self.deltas) < self.min_flips
 
     @property
     def blocks(self) -> bool:

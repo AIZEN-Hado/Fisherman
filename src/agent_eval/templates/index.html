@@ -2,39 +2,131 @@
 {% block title %}agent-eval — CI for LLM agents{% endblock %}
 {% block body %}
 
+{% if runs %}
+{# ---- there is data: lead with the state of this database ---- #}
+<h1>Latest gate result</h1>
+{% if latest %}
+<p class="lede">
+  <code>{{ latest.run_a }}</code> → <code>{{ latest.run_b }}</code> ·
+  the two most recent runs in this database
+</p>
+
+{% if latest.blocks %}
+<section class="verdict block">
+  <strong class="tag">GATE WOULD BLOCK</strong>
+  <span class="why">
+    The newest run is a significant regression against the one before it
+    (McNemar p = {{ "%.4f"|format(latest.p_value) }}). In CI this is exit code 2.
+  </span>
+</section>
+{% elif latest.underpowered %}
+<section class="verdict warn">
+  <strong class="tag">SUITE TOO SMALL TO GATE</strong>
+  <span class="why">
+    {{ latest.deltas | length }} shared case{{ "" if latest.deltas | length == 1 else "s" }},
+    but McNemar needs {{ latest.min_flips }} flips to reach p &lt; {{ latest.alpha }}.
+    Nothing can block until the suite is larger.
+  </span>
+</section>
+{% elif latest.verdict == "improvement" %}
+<section class="verdict ok">
+  <strong class="tag">SIGNIFICANT IMPROVEMENT</strong>
+  <span class="why">Pass rates rose beyond what resampling explains.</span>
+</section>
+{% else %}
+<section class="verdict ok">
+  <strong class="tag">GATE WOULD PASS</strong>
+  <span class="why">No change beyond what resampling the same agent produces.</span>
+</section>
+{% endif %}
+
+<div class="stats">
+  <div class="stat"><div class="k">McNemar p — gate</div>
+    <div class="v {{ 'fail' if latest.blocks else '' }}">{{ "%.4f"|format(latest.p_value) }}</div></div>
+  <div class="stat"><div class="k">Mean Δ</div>
+    <div class="v {{ 'fail' if latest.mean_diff < 0 else ('pass' if latest.mean_diff > 0 else '') }}">{{ "%+.3f"|format(latest.mean_diff) }}</div></div>
+  <div class="stat"><div class="k">Regression flips</div>
+    <div class="v {{ 'fail' if latest.regression_flips else '' }}">{{ latest.regression_flips }}</div></div>
+  <div class="stat"><div class="k">Shared cases</div>
+    <div class="v">{{ latest.deltas | length }}</div></div>
+  <div class="stat"><div class="k">Runs recorded</div>
+    <div class="v">{{ runs | length }}</div></div>
+</div>
+
+<div class="jump">
+  <a href="/compare?a={{ latest.run_a }}&amp;b={{ latest.run_b }}"><strong>Full gate report</strong> <span class="arrow">→</span></a>
+  <a href="/diff?a={{ latest.run_a }}&amp;b={{ latest.run_b }}">What changed <span class="arrow">→</span></a>
+  <a href="/runs">All {{ runs | length }} runs <span class="arrow">→</span></a>
+</div>
+{% else %}
+<p class="lede">
+  {{ runs | length }} run{{ "" if runs | length == 1 else "s" }} recorded. Two runs
+  sharing cases are needed before the gate can compare anything.
+</p>
+<div class="jump"><a href="/runs">Run history <span class="arrow">→</span></a></div>
+{% endif %}
+
+<h2>Recent runs</h2>
+<div class="panel scroll"><table>
+  <thead><tr>
+    <th scope="col">Recorded</th><th scope="col">Run</th>
+    <th scope="col">Agent</th><th scope="col">Passed</th>
+  </tr></thead>
+  <tbody>
+  {% for r in runs[:6] %}
+    <tr>
+      <td class="num" style="color: var(--ink-mute)">{{ r.created_at[:16].replace("T", " ") }}</td>
+      <td><a href="/runs/{{ r.run_id }}"><code>{{ r.run_id }}</code></a></td>
+      <td><code style="color: var(--ink-dim)">{{ r.agent }}</code></td>
+      <td class="num {{ 'pass' if r.passed == r.total else 'fail' }}">{{ r.passed }}/{{ r.total }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+
+<h2>How it works</h2>
+
+{% else %}
+{# ---- empty database: a first-time reader needs the explainer ---- #}
 <h1 style="max-width: 24ch">Agents break quietly.<br>This makes it a build failure.</h1>
 <p class="lede lede-lg">
   Change the prompt, swap the model, edit a tool, refactor the loop — replay the
   eval suite and let statistics decide whether anything actually got worse.
 </p>
 
-<pre class="term" style="margin-bottom: 1.9rem">any agent change → replay suite (baseline vs candidate) → McNemar + bootstrap → merge or block</pre>
+<div class="empty">
+  <h3>No runs in this database yet</h3>
+  <p>Record two runs of your agent and this page will show the gate verdict between them.</p>
+  <pre class="term"># 1. baseline: your agent as it is today
+agent-eval run --cases cases.yaml --agent my_agent:agent \
+    --samples 5 --run-id baseline --db eval.db
 
-<div class="stats">
-  <div class="stat"><div class="k">Decides with</div><div class="v">McNemar</div></div>
-  <div class="stat"><div class="k">Sampling</div><div class="v">pass^k</div></div>
-  <div class="stat"><div class="k">Blocks via</div><div class="v">exit 2</div></div>
-  <div class="stat"><div class="k">Storage</div><div class="v">SQLite</div></div>
+# 2. change the prompt / model / tools, then:
+agent-eval run --cases cases.yaml --agent my_agent:agent \
+    --samples 5 --run-id candidate --db eval.db
+
+# 3. let statistics decide
+agent-eval compare baseline candidate --db eval.db</pre>
 </div>
+
+<h2>How it works</h2>
+{% endif %}
+
+<pre class="term" style="margin-bottom: 1.9rem">any agent change → replay suite (baseline vs candidate) → McNemar + bootstrap → merge or block</pre>
 
 <p class="note">
   Unit tests don't work on agents. Behaviour is probabilistic, multi-turn and
   tool-driven, so the same input gives different output and a single run proves
   nothing. Every case runs k times, pass/fail becomes a pass <em>rate</em>, and
-  two runs are compared with a paired statistical test.
+  two runs are compared with a paired statistical test. A case passes only if
+  <em>every</em> sample passed.
 </p>
-
-<h2>See it on real recorded data</h2>
 <p class="note">
-  This dashboard is loaded with a baseline agent and a deliberately regressed
-  one, both run offline.
+  Because the gate demands statistical evidence, a small suite cannot block:
+  at α = 0.05 McNemar needs 6 one-directional flips, so fewer than 6 cases can
+  never fail the build however badly the agent breaks. The dashboard says so
+  when that applies.
 </p>
-<div class="jump">
-  <a href="/compare?a=baseline&amp;b=candidate"><strong>The gate verdict</strong> <span class="arrow">→</span></a>
-  <a href="/diff?a=baseline&amp;b=candidate">Trajectory diff <span class="arrow">→</span></a>
-  <a href="/runs">Run history <span class="arrow">→</span></a>
-  <a href="/calibration">Judge calibration <span class="arrow">→</span></a>
-</div>
 
 <h2>Two assertion layers</h2>
 <div class="panel scroll"><table>

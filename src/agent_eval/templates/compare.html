@@ -33,6 +33,19 @@
 </section>
 {% endif %}
 
+{% if cmp.underpowered %}
+<section class="verdict warn">
+  <strong class="tag">SUITE TOO SMALL TO GATE</strong>
+  <span class="why">
+    {{ cmp.deltas | length }} case{{ "" if cmp.deltas | length == 1 else "s" }} in
+    common, but McNemar needs {{ cmp.min_flips }} one-directional flips to reach
+    p &lt; {{ cmp.alpha }}. This suite cannot block a regression at any severity —
+    even every case failing would not be significant. Add cases until you have at
+    least {{ cmp.min_flips }}.
+  </span>
+</section>
+{% endif %}
+
 <div class="stats">
   <div class="stat">
     <div class="k">McNemar p — gate</div>

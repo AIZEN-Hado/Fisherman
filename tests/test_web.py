@@ -305,3 +305,60 @@ class TestEmptyStates:
         html = client.get("/calibration").text
         assert "No calibrations recorded" in html
         assert "agent-eval calibrate" in html
+
+
+class TestUnderpoweredWarning:
+    def test_small_suite_warns_on_compare_page(self, tmp_path, monkeypatch):
+        from agent_eval import web
+
+        path = str(tmp_path / "small.db")
+        storage = Storage(path)
+        try:
+            for run_id, passing in (("A", True), ("B", False)):
+                for case_id in ("c1", "c2", "c3"):
+                    storage.record_case_result(
+                        run_id=run_id, case_id=case_id, passed=passing, output="o",
+                        assertions=[], trace_id="t" * 32, duration_ms=1.0, cost_usd=0.0,
+                    )
+                total, passed = storage.run_totals(run_id)
+                storage.record_run(run_id, "m:a", "c.yaml", total, passed)
+        finally:
+            storage.close()
+
+        monkeypatch.setenv(web.DB_ENV_VAR, path)
+        client = TestClient(web.app, raise_server_exceptions=False)
+        html = client.get("/compare?a=A&b=B").text
+        assert "SUITE TOO SMALL TO GATE" in html
+        assert "GATE WOULD BLOCK" not in html
+
+    def test_adequate_suite_has_no_warning(self, client):
+        html = client.get("/compare?a=baseline&b=candidate").text
+        assert "SUITE TOO SMALL TO GATE" not in html
+
+
+class TestIndexShowsData:
+    """The home page must report this database's state, not a static pitch."""
+
+    def test_shows_latest_verdict_when_runs_exist(self, client):
+        html = client.get("/").text
+        assert "Latest gate result" in html
+        assert "GATE WOULD BLOCK" in html
+        assert "Recent runs" in html
+
+    def test_falls_back_to_explainer_when_empty(self, tmp_path, monkeypatch):
+        from agent_eval import web
+
+        path = str(tmp_path / "blank.db")
+        Storage(path).close()
+        monkeypatch.setenv(web.DB_ENV_VAR, path)
+        client = TestClient(web.app, raise_server_exceptions=False)
+        html = client.get("/").text
+        assert "No runs in this database yet" in html
+        assert "agent-eval run" in html
+
+    def test_index_survives_a_missing_database(self, tmp_path, monkeypatch):
+        from agent_eval import web
+
+        monkeypatch.setenv(web.DB_ENV_VAR, str(tmp_path / "gone.db"))
+        client = TestClient(web.app, raise_server_exceptions=False)
+        assert client.get("/").status_code == 200

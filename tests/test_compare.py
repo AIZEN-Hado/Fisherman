@@ -9,6 +9,7 @@ from agent_eval.compare import (
     NO_CHANGE,
     REGRESSION,
     compare_runs,
+    min_flips_to_block,
     per_case_pass_rate,
     validate_alpha,
 )
@@ -180,3 +181,55 @@ class TestValidateAlpha:
                 compare_runs(storage, "A", "B", alpha=0)
         finally:
             storage.close()
+
+
+class TestStatisticalPower:
+    """A suite too small to ever reach significance must say so.
+
+    With b regressions and no improvements McNemar's exact p is 2/2^b, so at
+    alpha=0.05 it takes 6 flips. A 5-case suite failing every case still gives
+    p=0.0625 and reports "no significant change" — indistinguishable from a
+    genuinely healthy run unless the tool flags it.
+    """
+
+    @pytest.mark.parametrize("alpha,expected", [(0.10, 5), (0.05, 6), (0.01, 8)])
+    def test_min_flips_threshold(self, alpha, expected):
+        assert min_flips_to_block(alpha) == expected
+
+    def test_small_suite_is_flagged_underpowered(self, db):
+        _seed(db, "A", {"c1": 2, "c2": 2, "c3": 2, "c4": 2})
+        _seed(db, "B", {"c1": 0, "c2": 0, "c3": 0, "c4": 0})
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        # every case fully regressed, yet the gate cannot block
+        assert cmp.regression_flips == 4
+        assert cmp.blocks is False
+        assert cmp.underpowered is True
+        assert cmp.min_flips == 6
+
+    def test_adequate_suite_is_not_flagged(self, db):
+        cases = {f"c{i}": 2 for i in range(8)}
+        _seed(db, "A", cases)
+        _seed(db, "B", {k: 0 for k in cases})
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        assert cmp.underpowered is False
+        assert cmp.blocks is True
+
+    def test_exactly_at_threshold_is_adequate(self, db):
+        cases = {f"c{i}": 2 for i in range(6)}
+        _seed(db, "A", cases)
+        _seed(db, "B", {k: 0 for k in cases})
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        assert cmp.underpowered is False
+        assert cmp.blocks is True

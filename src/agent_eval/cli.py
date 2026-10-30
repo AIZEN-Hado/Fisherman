@@ -249,6 +249,14 @@ def _cmd_compare(args) -> int:
             print(f"verdict: SIGNIFICANT IMPROVEMENT (alpha={cmp.alpha})")
         else:
             print(f"verdict: no significant change (alpha={cmp.alpha}) — gate would PASS")
+        if cmp.underpowered:
+            print(
+                f"\nWARNING: only {len(cmp.deltas)} cases in common, but McNemar needs"
+                f" {cmp.min_flips} one-directional flips to reach p < {cmp.alpha}."
+                f"\n  This suite cannot block a regression at any severity — even every"
+                f" case failing\n  would not be significant. Add cases until you have at"
+                f" least {cmp.min_flips}."
+            )
         return cmp.exit_code
     finally:
         storage.close()
