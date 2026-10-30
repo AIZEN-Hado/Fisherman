@@ -48,7 +48,12 @@ schema、重构 agent 循环代码，同样可能让行为漂移。单元测试�
 ## 快速开始
 
 ```bash
-pip install -e .          # 真实模型裁判/agent 再装 pip install -e .[llm]
+# 直接从 git 安装，不需要先发布到 PyPI。
+# PyPI 上的 `agent-eval` 是另一个无关的包，见 docs/PUBLISHING.md。
+pip install "agent-eval[web] @ git+https://github.com/OWNER/agent-eval"
+
+# 或者从本地 clone 安装
+pip install -e .          # 真实模型裁判/agent 再装 pip install -e ".[llm]"
 
 # 跑静态回归集（离线、确定性的 toy agent）
 python -m agent_eval.cli run --cases examples/cases.yaml \

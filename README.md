@@ -80,8 +80,12 @@ pushes the real false-block rate above the stated alpha.
 ## Quickstart
 
 ```bash
-pip install agent-eval          # add [llm] for real-model judge/agents
-                                # add [web] for the dashboard
+# Install straight from git — no PyPI release needed.
+# `agent-eval` on PyPI is an unrelated package; see docs/PUBLISHING.md.
+pip install "agent-eval[web] @ git+https://github.com/OWNER/agent-eval"
+
+# or from a clone
+pip install -e ".[web]"         # add [llm] for real-model judge/agents
 
 # run the static regression suite (offline, deterministic toy agent)
 python -m agent_eval.cli run --cases examples/cases.yaml \
