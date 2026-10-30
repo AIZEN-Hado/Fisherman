@@ -1,0 +1,11 @@
+AGENTS.md
+项目说明.md
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+eval.db
+.env
+.pytest_cache/
