@@ -45,6 +45,8 @@ schema、重构 agent 循环代码，同样可能让行为漂移。单元测试�
 - **GitHub Actions 就绪**：内置 workflow 用目标分支跑 baseline、PR 跑
   candidate，显著回归直接拦截合并（退出码 2）。
 
+完整使用指南：**[docs/USAGE.md](docs/USAGE.md)**
+
 ## 快速开始
 
 ```bash
