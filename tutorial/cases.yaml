@@ -1,0 +1,10 @@
+# Your test list. "When asked X, the answer must contain Y."
+- id: refund_question
+  input: "How do I get a refund?"
+  assertions:
+    - output_contains: "30 days"
+
+- id: shipping_question
+  input: "How long is shipping?"
+  assertions:
+    - output_contains: "3-5 days"
