@@ -220,3 +220,88 @@ class TestComparisonCache:
         assert client.get("/compare?a=baseline&b=candidate&alpha=0.01").status_code == 200
         assert client.get("/compare?a=baseline&b=candidate&alpha=0.5").status_code == 200
         assert client.get("/compare?a=baseline&b=candidate&alpha=-1").status_code == 422
+
+
+class TestPageChrome:
+    """Accessibility and navigation affordances that are easy to silently lose."""
+
+    @pytest.mark.parametrize(
+        "path", ["/", "/runs", "/runs/baseline", "/compare?a=baseline&b=candidate",
+                 "/diff?a=baseline&b=candidate", "/calibration"]
+    )
+    def test_has_skip_link_and_landmarks(self, client, path):
+        html = client.get(path).text
+        assert 'class="skip"' in html, "keyboard users need a skip-to-content link"
+        assert 'id="content"' in html
+        assert "<main" in html and "</main>" in html
+        assert "<nav" in html
+
+    @pytest.mark.parametrize(
+        "path", ["/", "/runs", "/compare?a=baseline&b=candidate", "/calibration"]
+    )
+    def test_no_dead_links(self, client, path):
+        html = client.get(path).text
+        assert 'href="#"' not in html, "placeholder link left in the markup"
+
+    def test_nav_marks_current_page(self, client):
+        assert 'aria-current="page"' in client.get("/runs").text
+        assert 'aria-current="page"' in client.get("/calibration").text
+
+    def test_has_title_description_and_favicon(self, client):
+        html = client.get("/").text
+        assert "<title>" in html
+        assert 'name="description"' in html
+        assert 'rel="icon"' in html
+
+    def test_templates_fully_render(self, client):
+        """An unrendered {{ }} means a template variable was renamed away."""
+        for path in ["/", "/runs", "/runs/candidate", "/compare?a=baseline&b=candidate",
+                     "/diff?a=baseline&b=candidate", "/calibration"]:
+            html = client.get(path).text
+            assert "{{" not in html and "{%" not in html, f"unrendered jinja in {path}"
+
+
+class TestErrorPages:
+    def test_404_renders_html_for_browsers(self, client):
+        resp = client.get("/runs/nope")
+        assert resp.status_code == 404
+        assert "<html" in resp.text
+        assert "Not found" in resp.text
+
+    def test_404_stays_json_for_api_clients(self, client):
+        resp = client.get("/runs/nope", headers={"accept": "application/json"})
+        assert resp.status_code == 404
+        assert resp.json()["detail"].startswith("no results for run")
+
+    def test_missing_database_page_shows_recovery_command(self, tmp_path, monkeypatch):
+        from agent_eval import web
+
+        monkeypatch.setenv(web.DB_ENV_VAR, str(tmp_path / "absent.db"))
+        client = TestClient(web.app, raise_server_exceptions=False)
+        resp = client.get("/runs")
+        assert resp.status_code == 503
+        assert "agent-eval run" in resp.text, "a dead end should say how to fix it"
+
+
+class TestEmptyStates:
+    def test_empty_database_explains_what_to_do(self, tmp_path, monkeypatch):
+        from agent_eval import web
+
+        path = str(tmp_path / "empty.db")
+        Storage(path).close()  # schema only, no rows
+        monkeypatch.setenv(web.DB_ENV_VAR, path)
+        client = TestClient(web.app, raise_server_exceptions=False)
+        html = client.get("/runs").text
+        assert "No runs recorded yet" in html
+        assert "agent-eval run" in html
+
+    def test_no_calibrations_explains_what_to_do(self, tmp_path, monkeypatch):
+        from agent_eval import web
+
+        path = str(tmp_path / "empty2.db")
+        Storage(path).close()
+        monkeypatch.setenv(web.DB_ENV_VAR, path)
+        client = TestClient(web.app, raise_server_exceptions=False)
+        html = client.get("/calibration").text
+        assert "No calibrations recorded" in html
+        assert "agent-eval calibrate" in html

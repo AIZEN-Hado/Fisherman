@@ -1,58 +1,96 @@
 {% extends "base.html" %}
-{% block title %}judge calibration · agent-eval{% endblock %}
+{% block title %}Judge calibration · agent-eval{% endblock %}
 {% block body %}
 <h1>Judge calibration</h1>
-<p class="sub">
-  The judge is evaluated too. Each run scores an LLM judge against human labels
-  before it is trusted as a merge gate.
+<p class="lede">
+  The judge is evaluated too. Each run scores an LLM judge against human labels,
+  so you know whether to trust it before it gates a merge.
 </p>
+
 {% if calibrations %}
 {% for c in calibrations %}
   {% set m = c.metrics %}
-  <h2><code>{{ c.judge }}</code>
-    <span class="sub">{{ c.golden_path }} · {{ c.created_at[:19].replace("T", " ") }}</span></h2>
+  <h2>
+    <code>{{ c.judge }}</code>
+    <span class="meta">{{ c.golden_path }} · {{ c.created_at[:16].replace("T", " ") }}</span>
+  </h2>
+
+  {% if m.kappa < 0.6 %}
+  <section class="verdict block">
+    <strong class="tag">DO NOT GATE ON THIS JUDGE</strong>
+    <span class="why">
+      κ = {{ "%.2f"|format(m.kappa) }}, below the 0.6 floor. It disagrees with
+      humans too often — improve the judge prompt before trusting its verdicts.
+    </span>
+  </section>
+  {% elif (m.n | int) < 20 %}
+  <section class="verdict warn">
+    <strong class="tag">SAMPLE TOO SMALL</strong>
+    <span class="why">
+      κ = {{ "%.2f"|format(m.kappa) }} looks acceptable, but over
+      {{ m.n | int }} items it is too noisy to justify gating. Treat this as a
+      smoke test and label more examples.
+    </span>
+  </section>
+  {% else %}
+  <section class="verdict ok">
+    <strong class="tag">JUDGE AGREES WITH HUMANS</strong>
+    <span class="why">
+      κ = {{ "%.2f"|format(m.kappa) }} over {{ m.n | int }} labelled items,
+      above the 0.6 floor.
+    </span>
+  </section>
+  {% endif %}
+
   <div class="stats">
+    <div class="stat"><div class="k">Cohen's κ</div>
+      <div class="v {{ 'fail' if m.kappa < 0.6 else 'pass' }}">{{ "%.2f"|format(m.kappa) }}</div></div>
     <div class="stat"><div class="k">Accuracy</div>
       <div class="v">{{ "%.2f"|format(m.accuracy) }}</div></div>
-    <div class="stat"><div class="k">Cohen's kappa</div>
-      <div class="v {{ 'fail' if m.kappa < 0.6 else 'pass' }}">
-        {{ "%.2f"|format(m.kappa) }}</div></div>
-    <div class="stat"><div class="k">FPR</div>
+    <div class="stat"><div class="k">False positive rate</div>
       <div class="v">{{ "%.2f"|format(m.fpr) }}</div></div>
-    <div class="stat"><div class="k">FNR</div>
+    <div class="stat"><div class="k">False negative rate</div>
       <div class="v">{{ "%.2f"|format(m.fnr) }}</div></div>
-    <div class="stat"><div class="k">Items</div>
+    <div class="stat"><div class="k">Labelled items</div>
       <div class="v">{{ m.n | int }}</div></div>
   </div>
-  {% if m.kappa < 0.6 %}
-    <div class="banner block">kappa &lt; 0.6 — do not gate on this judge
-      <span class="why">It disagrees with humans too often. Improve the judge
-      prompt before trusting its verdicts in CI.</span></div>
-  {% endif %}
-  {% if (m.n | int) < 20 %}
-    <div class="banner block">Only {{ m.n | int }} golden items
-      <span class="why">kappa is too noisy at this sample size to justify
-      gating. Treat it as a smoke test and label more items.</span></div>
-  {% endif %}
-  <div class="scroll"><table>
-    <thead><tr><th></th><th>Item</th><th>Human</th><th>Judge</th>
-      <th>Score</th><th>Rationale</th></tr></thead>
+
+  <p class="note">
+    FPR is the share of outputs humans failed that the judge passed — the
+    direction that lets real regressions through a gate.
+  </p>
+
+  <div class="panel scroll"><table>
+    <thead><tr>
+      <th scope="col">Agreement</th>
+      <th scope="col">Item</th>
+      <th scope="col">Human</th>
+      <th scope="col">Judge</th>
+      <th scope="col">Score</th>
+      <th scope="col">Judge rationale</th>
+    </tr></thead>
     <tbody>
     {% for d in c.details %}
       <tr>
-        <td class="{{ 'pass' if d.agree else 'fail' }}">
-          {{ "ok" if d.agree else "DISAGREE" }}</td>
+        <td class="state {{ 'pass' if d.agree else 'fail' }}">{{ "AGREE" if d.agree else "DISAGREE" }}</td>
         <td><code>{{ d.id }}</code></td>
-        <td>{{ "pass" if d.label else "fail" }}</td>
-        <td>{{ "pass" if d.judge_pass else "fail" }}</td>
+        <td class="num">{{ "pass" if d.label else "fail" }}</td>
+        <td class="num {{ '' if d.agree else 'fail' }}">{{ "pass" if d.judge_pass else "fail" }}</td>
         <td class="num">{{ "%.2f"|format(d.score) }}</td>
-        <td class="sub">{{ d.rationale }}</td>
+        <td style="color: var(--ink-dim); min-width: 18rem">{{ d.rationale }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table></div>
 {% endfor %}
+
 {% else %}
-<p class="empty">No calibrations recorded. Run <code>agent-eval calibrate</code>.</p>
+<div class="empty">
+  <h3>No calibrations recorded</h3>
+  <p>Score your judge against a human-labelled golden set before gating on it.</p>
+  <pre class="term">agent-eval calibrate \
+  --golden examples/golden.yaml \
+  --judge-backend stub</pre>
+</div>
 {% endif %}
 {% endblock %}

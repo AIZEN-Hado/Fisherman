@@ -1,29 +1,39 @@
 {% extends "base.html" %}
-{% block title %}diff {{ run_a }} → {{ run_b }} · agent-eval{% endblock %}
+{% block title %}Diff {{ run_a }} → {{ run_b }} · agent-eval{% endblock %}
 {% block body %}
 <h1>Trajectory diff</h1>
-<p class="sub">
+<p class="lede">
   <code>{{ run_a }}</code> → <code>{{ run_b }}</code> ·
-  {{ changed | length }} of {{ total }} cases changed
+  {{ changed | length }} of {{ total }} cases changed behaviour
 </p>
+
 {% if changed %}
 {% for d in changed %}
-  <h2><code>{{ d.case_id }}</code>
-    <span class="sub">pass rate {{ "%.2f"|format(d.pass_rate_a) }} →
-    {{ "%.2f"|format(d.pass_rate_b) }}</span></h2>
+  <h2>
+    <code>{{ d.case_id }}</code>
+    <span class="meta">pass rate {{ "%.2f"|format(d.pass_rate_a) }} → {{ "%.2f"|format(d.pass_rate_b) }}</span>
+  </h2>
   {% if d.tool_diff %}
-    <div class="sub">Tool call sequence</div>
-    <pre>{% for line in d.tool_diff %}{{ line }}
-{% endfor %}</pre>
+    <div class="stat" style="padding:0 0 .2rem"><div class="k">Tool call sequence</div></div>
+    <pre>{% for line in d.tool_diff %}<span class="diffline {{ 'add' if line.startswith('+') else ('del' if line.startswith('-') else '') }}">{{ line }}</span>{% endfor %}</pre>
   {% endif %}
   {% if d.output_diff %}
-    <div class="sub">Output</div>
-    <pre>{% for line in d.output_diff %}{{ line }}
-{% endfor %}</pre>
+    <div class="stat" style="padding:.9rem 0 .2rem"><div class="k">Output</div></div>
+    <pre>{% for line in d.output_diff %}<span class="diffline {{ 'add' if line.startswith('+') else ('del' if line.startswith('-') else '') }}">{{ line }}</span>{% endfor %}</pre>
+  {% endif %}
+  {% if not d.tool_diff and not d.output_diff %}
+    <p class="note">Pass rate moved but the recorded trajectory is identical — check the assertion details on the run page.</p>
   {% endif %}
 {% endfor %}
 {% else %}
-<p class="empty">No case changed behavior between these runs.</p>
+<div class="empty">
+  <h3>No behavioural change</h3>
+  <p>These two runs produced identical trajectories across all {{ total }} shared cases.</p>
+</div>
 {% endif %}
-<p class="sub"><a href="/compare?a={{ run_a }}&amp;b={{ run_b }}">← back to the gate verdict</a></p>
+
+<div class="jump">
+  <a href="/compare?a={{ run_a }}&amp;b={{ run_b }}"><span class="arrow" style="transform:rotate(180deg)">→</span> Gate verdict</a>
+  <a href="/runs/{{ run_b }}">Inspect {{ run_b }} <span class="arrow">→</span></a>
+</div>
 {% endblock %}

@@ -1,67 +1,96 @@
 {% extends "base.html" %}
-{% block title %}compare {{ cmp.run_a }} → {{ cmp.run_b }} · agent-eval{% endblock %}
+{% block title %}{{ "BLOCK" if cmp.blocks else "PASS" }} · {{ cmp.run_a }} → {{ cmp.run_b }} · agent-eval{% endblock %}
+{% block description %}Statistical comparison of runs {{ cmp.run_a }} and {{ cmp.run_b }}: McNemar p={{ "%.4f"|format(cmp.p_value) }}.{% endblock %}
 {% block body %}
-<h1>Gate: <code>{{ cmp.run_a }}</code> → <code>{{ cmp.run_b }}</code></h1>
-<p class="sub">{{ cmp.deltas | length }} cases in common · alpha = {{ cmp.alpha }}</p>
+
+<h1>Regression gate</h1>
+<p class="lede">
+  <code>{{ cmp.run_a }}</code> → <code>{{ cmp.run_b }}</code> ·
+  {{ cmp.deltas | length }} case{{ "" if cmp.deltas | length == 1 else "s" }} in common ·
+  α = {{ cmp.alpha }}
+</p>
 
 {% if cmp.blocks %}
-<div class="banner block">
-  GATE WOULD BLOCK — significant regression (p = {{ "%.4f"|format(cmp.p_value) }})
+<section class="verdict block" aria-labelledby="v">
+  <strong class="tag" id="v">GATE WOULD BLOCK</strong>
   <span class="why">
-    McNemar's exact test rejects the null at alpha = {{ cmp.alpha }}, and the mean
-    pass rate moved down. In CI this is exit code 2 and the merge stops here.
+    McNemar's exact test rejects the null at α = {{ cmp.alpha }}, and mean pass
+    rate moved down. In CI this is exit code 2 and the merge stops here.
   </span>
-</div>
+</section>
 {% elif cmp.verdict == "improvement" %}
-<div class="banner ok">
-  SIGNIFICANT IMPROVEMENT (p = {{ "%.4f"|format(cmp.p_value) }})
-  <span class="why">Pass rates went up by more than sampling noise explains.</span>
-</div>
+<section class="verdict ok" aria-labelledby="v">
+  <strong class="tag" id="v">SIGNIFICANT IMPROVEMENT</strong>
+  <span class="why">Pass rates rose by more than resampling the same agent would explain.</span>
+</section>
 {% else %}
-<div class="banner ok">
-  GATE WOULD PASS — no significant change (p = {{ "%.4f"|format(cmp.p_value) }})
+<section class="verdict ok" aria-labelledby="v">
+  <strong class="tag" id="v">GATE WOULD PASS</strong>
   <span class="why">
-    Any movement here is within what resampling the same agent would produce.
-    The gate blocks regressions, not noise.
+    Any movement here sits inside what resampling the same agent produces. The
+    gate blocks significant regressions, not noise.
   </span>
-</div>
+</section>
 {% endif %}
 
 <div class="stats">
-  <div class="stat"><div class="k">Mean delta (B−A)</div>
-    <div class="v {{ 'fail' if cmp.mean_diff < 0 else ('pass' if cmp.mean_diff > 0 else '') }}">
-      {{ "%+.3f"|format(cmp.mean_diff) }}</div></div>
-  <div class="stat"><div class="k">95% CI (effect size)</div>
-    <div class="v">[{{ "%+.3f"|format(cmp.ci_low) }}, {{ "%+.3f"|format(cmp.ci_high) }}]</div></div>
-  <div class="stat"><div class="k">McNemar p (gate)</div>
-    <div class="v">{{ "%.4f"|format(cmp.p_value) }}</div></div>
-  <div class="stat"><div class="k">Flips</div>
-    <div class="v">{{ cmp.regression_flips }}↓ / {{ cmp.improvement_flips }}↑</div></div>
+  <div class="stat">
+    <div class="k">McNemar p — gate</div>
+    <div class="v {{ 'fail' if cmp.blocks else '' }}">{{ "%.4f"|format(cmp.p_value) }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">Mean Δ (B−A)</div>
+    <div class="v {{ 'fail' if cmp.mean_diff < 0 else ('pass' if cmp.mean_diff > 0 else '') }}">{{ "%+.3f"|format(cmp.mean_diff) }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">95% CI — effect size</div>
+    <div class="v">{{ "%+.2f"|format(cmp.ci_low) }} … {{ "%+.2f"|format(cmp.ci_high) }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">Regression flips</div>
+    <div class="v {{ 'fail' if cmp.regression_flips else '' }}">{{ cmp.regression_flips }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">Improvement flips</div>
+    <div class="v {{ 'pass' if cmp.improvement_flips else '' }}">{{ cmp.improvement_flips }}</div>
+  </div>
 </div>
 
-<p class="sub">
+<p class="note">
   McNemar's exact test alone decides the verdict; the bootstrap CI is reported as
-  effect size. Using both as gates would be two chances to declare significance
-  and would push the real false-block rate above alpha.
+  effect size. Gating on both would be two chances to declare significance, which
+  pushes the real false-block rate above the stated α.
 </p>
 
-<h2>Per case</h2>
-<div class="scroll"><table>
-  <thead><tr><th>Case</th><th>A</th><th>B</th><th></th></tr></thead>
+<h2>Per case <span class="meta">pass rate, A → B</span></h2>
+<div class="panel scroll"><table>
+  <thead><tr>
+    <th scope="col">Case</th>
+    <th scope="col">A</th>
+    <th scope="col">B</th>
+    <th scope="col">Shift</th>
+    <th scope="col"></th>
+  </tr></thead>
   <tbody>
   {% for d in cmp.deltas %}
     <tr>
       <td><code>{{ d.case_id }}</code></td>
       <td class="num">{{ "%.2f"|format(d.rate_a) }}</td>
-      <td class="num">{{ "%.2f"|format(d.rate_b) }}</td>
-      <td>{% if d.changed %}
-        <span class="{{ 'fail' if d.rate_b < d.rate_a else 'pass' }}">
-          {{ "regressed" if d.rate_b < d.rate_a else "improved" }}</span>
-      {% endif %}</td>
+      <td class="num {{ 'fail' if d.rate_b < d.rate_a else ('pass' if d.rate_b > d.rate_a else '') }}">{{ "%.2f"|format(d.rate_b) }}</td>
+      <td class="num {{ 'fail' if d.rate_b < d.rate_a else ('pass' if d.rate_b > d.rate_a else '') }}">
+        {{ "%+.2f"|format(d.rate_b - d.rate_a) if d.changed else "—" }}
+      </td>
+      <td class="state {{ 'fail' if d.rate_b < d.rate_a else ('pass' if d.rate_b > d.rate_a else '') }}">
+        {% if d.rate_b < d.rate_a %}REGRESSED{% elif d.rate_b > d.rate_a %}IMPROVED{% endif %}
+      </td>
     </tr>
   {% endfor %}
   </tbody>
 </table></div>
-<p class="sub"><a href="/diff?a={{ cmp.run_a }}&amp;b={{ cmp.run_b }}">
-  See where behavior changed →</a></p>
+
+<div class="jump">
+  <a href="/diff?a={{ cmp.run_a }}&amp;b={{ cmp.run_b }}">Where behaviour changed <span class="arrow">→</span></a>
+  <a href="/runs/{{ cmp.run_b }}">Inspect {{ cmp.run_b }} <span class="arrow">→</span></a>
+  <a href="/runs">All runs <span class="arrow">→</span></a>
+</div>
 {% endblock %}

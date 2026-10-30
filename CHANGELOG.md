@@ -6,6 +6,30 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [0.2.0] — 2026-10-30
 
+### Changed — distribution renamed
+
+- **Distribution is now `agent-eval-gate`.** `agent-eval` on PyPI is an
+  unrelated project (0.1.55, 54 releases), so that name can never be published
+  to. The import package stays `agent_eval` and the console script stays
+  `agent-eval`, so no code, imports or docs examples change — only
+  `pip install <name>`. See `docs/PUBLISHING.md`.
+
+### Added — dashboard design pass
+
+- Full visual rebuild of the dashboard: one ochre accent with saturated colour
+  reserved for verdicts, warm-tinted neutrals, mono-forward data typography,
+  tabular figures, sticky table headers, grain overlay, and tinted shadows. No
+  webfont or external asset, so the page stays self-contained offline.
+- Every text colour verified at **WCAG AA** (worst ratio 4.61) in both light and
+  dark themes.
+- Skip-to-content link, semantic landmarks, visible focus rings,
+  `aria-current` on the active nav item, reduced-motion support, favicon, and
+  social/meta tags.
+- Custom HTML error pages replacing raw JSON for browsers — the 503 page prints
+  the exact commands to seed a database. API clients sending
+  `Accept: application/json` still get JSON.
+- Real empty states that name the command to run instead of one line of italics.
+
 ### Fixed — three ways a gate could silently stop gating
 
 - **`max_cost_usd` no longer passes on unpriced models.** `estimate_cost`

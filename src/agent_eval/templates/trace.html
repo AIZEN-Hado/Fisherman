@@ -1,32 +1,49 @@
 {% extends "base.html" %}
-{% block title %}trace {{ trace_id[:12] }} · agent-eval{% endblock %}
+{% block title %}Trace {{ trace_id[:12] }} · agent-eval{% endblock %}
 {% block body %}
 <h1>Trace</h1>
-<p class="sub"><code>{{ trace_id }}</code> · {{ spans | length }} spans ·
-  {{ "%.1f"|format(total_ms) }}ms total</p>
-<div class="scroll"><table>
-  <thead><tr><th>Span</th><th>Timeline</th><th>Duration</th><th>Status</th></tr></thead>
+<p class="lede"><code>{{ trace_id }}</code></p>
+
+<div class="stats">
+  <div class="stat"><div class="k">Spans</div><div class="v">{{ spans | length }}</div></div>
+  <div class="stat"><div class="k">Duration</div><div class="v">{{ "%.1f"|format(total_ms) }}<span style="font-size:.7em;color:var(--ink-mute)">ms</span></div></div>
+  <div class="stat"><div class="k">Tool calls</div><div class="v">{{ spans | selectattr("tool") | list | length }}</div></div>
+  <div class="stat">
+    <div class="k">Errors</div>
+    {% set errs = spans | selectattr("status", "equalto", "ERROR") | list | length %}
+    <div class="v {{ 'fail' if errs else '' }}">{{ errs }}</div>
+  </div>
+</div>
+
+<div class="panel scroll"><table>
+  <thead><tr>
+    <th scope="col">Span</th>
+    <th scope="col">Timeline</th>
+    <th scope="col">Duration</th>
+    <th scope="col">Status</th>
+  </tr></thead>
   <tbody>
   {% for s in spans %}
     <tr>
-      <td style="padding-left: {{ 0.6 + s.depth * 1.1 }}rem">
+      <td style="padding-left: {{ 0.85 + s.depth * 1.2 }}rem">
         <code>{{ s.name }}</code>
-        {% if s.tool %}<span class="sub">tool</span>{% endif %}
+        {% if s.tool %} <span class="chip">tool</span>{% endif %}
       </td>
-      <td style="min-width: 220px">
-        <div style="position: relative; height: 12px; background: var(--line);
-                    border-radius: 3px;">
-          <div style="position: absolute; left: {{ s.offset_pct }}%;
-                      width: {{ s.width_pct }}%; height: 100%;
-                      background: var(--accent); border-radius: 3px;"></div>
+      <td>
+        <div class="track" title="{{ '%.1f'|format(s.duration_ms) }}ms">
+          <div class="fill {{ 'err' if s.status == 'ERROR' else '' }}"
+               style="left: {{ s.offset_pct }}%; width: {{ s.width_pct }}%"></div>
         </div>
       </td>
       <td class="num">{{ "%.1f"|format(s.duration_ms) }}ms</td>
-      <td class="{{ 'fail' if s.status == 'ERROR' else '' }}">{{ s.status }}</td>
+      <td class="state {{ 'fail' if s.status == 'ERROR' else '' }}" style="{{ '' if s.status == 'ERROR' else 'color: var(--ink-mute)' }}">{{ s.status }}</td>
     </tr>
     {% if s.attributes != "{}" %}
-    <tr><td colspan="4" style="padding-left: {{ 1 + s.depth * 1.1 }}rem">
-      <pre>{{ s.attributes }}</pre></td></tr>
+    <tr class="sub">
+      <td colspan="4" style="padding-left: {{ 0.85 + s.depth * 1.2 }}rem; padding-top: 0">
+        <pre>{{ s.attributes }}</pre>
+      </td>
+    </tr>
     {% endif %}
   {% endfor %}
   </tbody>

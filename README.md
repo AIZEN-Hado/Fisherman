@@ -1,8 +1,8 @@
 # agent-eval
 
 [![tests](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml/badge.svg)](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/agent-eval)](https://pypi.org/project/agent-eval/)
-[![Python](https://img.shields.io/pypi/pyversions/agent-eval)](https://pypi.org/project/agent-eval/)
+[![PyPI](https://img.shields.io/pypi/v/agent-eval-gate)](https://pypi.org/project/agent-eval-gate/)
+[![Python](https://img.shields.io/pypi/pyversions/agent-eval-gate)](https://pypi.org/project/agent-eval-gate/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **CI for LLM agents** — change the prompt, swap the model, edit a tool,
@@ -81,8 +81,9 @@ pushes the real false-block rate above the stated alpha.
 
 ```bash
 # Install straight from git — no PyPI release needed.
-# `agent-eval` on PyPI is an unrelated package; see docs/PUBLISHING.md.
-pip install "agent-eval[web] @ git+https://github.com/OWNER/agent-eval"
+# Distribution is `agent-eval-gate` (`agent-eval` on PyPI is an
+# unrelated project); the command you type stays `agent-eval`.
+pip install "agent-eval-gate[web] @ git+https://github.com/OWNER/agent-eval"
 
 # or from a clone
 pip install -e ".[web]"         # add [llm] for real-model judge/agents

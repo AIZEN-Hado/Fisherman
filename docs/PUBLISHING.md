@@ -19,7 +19,13 @@ Everything else is ready: the package builds, the wheel carries all 8 templates,
 the release workflow is wired for Trusted Publishing, and the version is tagged
 0.2.0. Only the name blocks it.
 
-## Step 1 — pick an available name
+## Status: renamed to `agent-eval-gate`
+
+Done. `pyproject.toml` declares `name = "agent-eval-gate"`, the import package
+is still `agent_eval`, and the console script is still `agent-eval`. `python -m build` and `twine check` both pass. What remains is yours: configure
+Trusted Publishing and push a `v0.2.0` tag.
+
+## Step 1 — pick an available name (for reference)
 
 Checked against PyPI at the time of writing:
 
@@ -27,7 +33,7 @@ Checked against PyPI at the time of writing:
 |---|---|
 | `agent-eval` | **taken** (0.1.55, unrelated) |
 | `agent-eval-harness` | **taken** |
-| `agent-eval-gate` | available |
+| `agent-eval-gate` | **chosen** |
 | `agent-eval-ci` | available |
 | `llm-agent-eval` | available |
 | `agent-regression-eval` | available |

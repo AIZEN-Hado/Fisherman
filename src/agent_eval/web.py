@@ -17,8 +17,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .compare import Comparison, compare_runs
 from .diff import diff_runs
@@ -69,6 +70,35 @@ def _db_stamp(path: str) -> tuple:
 
 def _page(request: Request, template: str, **ctx) -> HTMLResponse:
     return TEMPLATES.TemplateResponse(request, template, ctx)
+
+
+_HEADINGS = {
+    404: "Not found",
+    422: "Invalid request",
+    503: "Database unavailable",
+}
+
+
+@app.exception_handler(StarletteHTTPException)
+def html_error(request: Request, exc: StarletteHTTPException):
+    """Render errors as a page, not raw JSON.
+
+    A browser hitting a stale run id should get something navigable. Clients
+    that ask for JSON still get JSON, so the detail stays machine-readable.
+    """
+    detail = str(exc.detail)
+    if "application/json" in request.headers.get("accept", ""):
+        return JSONResponse({"detail": detail}, status_code=exc.status_code)
+    return TEMPLATES.TemplateResponse(
+        request,
+        "error.html",
+        {
+            "status": exc.status_code,
+            "heading": _HEADINGS.get(exc.status_code, "Something went wrong"),
+            "detail": detail,
+        },
+        status_code=exc.status_code,
+    )
 
 
 @app.get("/", response_class=HTMLResponse)

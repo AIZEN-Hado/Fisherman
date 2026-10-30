@@ -1,8 +1,8 @@
 # agent-eval
 
 [![tests](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml/badge.svg)](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/agent-eval)](https://pypi.org/project/agent-eval/)
-[![Python](https://img.shields.io/pypi/pyversions/agent-eval)](https://pypi.org/project/agent-eval/)
+[![PyPI](https://img.shields.io/pypi/v/agent-eval-gate)](https://pypi.org/project/agent-eval-gate/)
+[![Python](https://img.shields.io/pypi/pyversions/agent-eval-gate)](https://pypi.org/project/agent-eval-gate/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **给 LLM agent 用的 CI**——改 prompt、换模型、动工具、重构循环：任何改动
@@ -49,8 +49,9 @@ schema、重构 agent 循环代码，同样可能让行为漂移。单元测试�
 
 ```bash
 # 直接从 git 安装，不需要先发布到 PyPI。
-# PyPI 上的 `agent-eval` 是另一个无关的包，见 docs/PUBLISHING.md。
-pip install "agent-eval[web] @ git+https://github.com/OWNER/agent-eval"
+# 发布名是 `agent-eval-gate`（PyPI 上的 `agent-eval` 是另一个无关的包），
+# 命令名仍然是 `agent-eval`。
+pip install "agent-eval-gate[web] @ git+https://github.com/OWNER/agent-eval"
 
 # 或者从本地 clone 安装
 pip install -e .          # 真实模型裁判/agent 再装 pip install -e ".[llm]"

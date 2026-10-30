@@ -1,48 +1,75 @@
 {% extends "base.html" %}
-{% block title %}run {{ run_id }} · agent-eval{% endblock %}
+{% block title %}Run {{ run_id }} · agent-eval{% endblock %}
 {% block body %}
 <h1>Run <code>{{ run_id }}</code></h1>
-<p class="sub">
-  {% if run %}<code>{{ run.agent }}</code> · {{ run.cases_path }}{% endif %}
+<p class="lede">
+  {% if run %}<code>{{ run.agent }}</code> · {{ run.cases_path }}{% else %}Results recorded without run metadata.{% endif %}
 </p>
+
 <div class="stats">
-  <div class="stat"><div class="k">Cases passed</div>
-    <div class="v {{ 'pass' if run and run.passed == run.total else 'fail' }}">
-      {{ run.passed if run else "?" }}/{{ run.total if run else "?" }}</div></div>
-  <div class="stat"><div class="k">Total cost</div>
-    <div class="v">${{ "%.6f"|format(cases | sum(attribute="cost_usd")) }}</div></div>
-  <div class="stat"><div class="k">Total time</div>
-    <div class="v">{{ "%.0f"|format(cases | sum(attribute="duration_ms")) }}ms</div></div>
+  <div class="stat">
+    <div class="k">Cases passed</div>
+    <div class="v {{ 'pass' if run and run.passed == run.total else 'fail' }}">{{ run.passed if run else "—" }}/{{ run.total if run else "—" }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">Total cost</div>
+    <div class="v">${{ "%.5f"|format(cases | sum(attribute="cost_usd")) }}</div>
+  </div>
+  <div class="stat">
+    <div class="k">Wall time</div>
+    <div class="v">{{ "%.0f"|format(cases | sum(attribute="duration_ms")) }}<span style="font-size:.7em;color:var(--ink-mute)">ms</span></div>
+  </div>
+  <div class="stat">
+    <div class="k">Samples</div>
+    <div class="v">{{ cases | sum(attribute="n_samples") }}</div>
+  </div>
 </div>
-<p class="sub">
+
+<p class="note">
   A case passes only if <em>every</em> sample passed — that is pass^k, and it is
-  why the sample column matters.
+  why the samples column matters more than the pass rate.
 </p>
-<div class="scroll"><table>
+
+<h2>Cases <span class="meta">failures first</span></h2>
+<div class="panel scroll"><table>
   <thead><tr>
-    <th></th><th>Case</th><th>Samples</th><th>Pass rate</th>
-    <th>Cost</th><th>Time</th><th>Trace</th>
+    <th scope="col">State</th>
+    <th scope="col">Case</th>
+    <th scope="col">Samples</th>
+    <th scope="col">Pass rate</th>
+    <th scope="col">Cost</th>
+    <th scope="col">Time</th>
+    <th scope="col">Trace</th>
   </tr></thead>
   <tbody>
   {% for c in cases %}
     <tr>
-      <td class="{{ 'pass' if c.passed else 'fail' }}">{{ "PASS" if c.passed else "FAIL" }}</td>
+      <td class="state {{ 'pass' if c.passed else 'fail' }}">{{ "PASS" if c.passed else "FAIL" }}</td>
       <td><code>{{ c.case_id }}</code></td>
       <td class="num">{{ c.n_passed }}/{{ c.n_samples }}</td>
-      <td class="num">{{ "%.2f"|format(c.pass_rate) }}</td>
-      <td class="num">${{ "%.6f"|format(c.cost_usd) }}</td>
-      <td class="num">{{ "%.0f"|format(c.duration_ms) }}ms</td>
-      <td><a href="/trace/{{ c.samples[0].trace_id }}"><code>spans</code></a></td>
+      <td class="num {{ '' if c.pass_rate == 1.0 else 'fail' }}">{{ "%.2f"|format(c.pass_rate) }}</td>
+      <td class="num" style="color: var(--ink-mute)">${{ "%.6f"|format(c.cost_usd) }}</td>
+      <td class="num" style="color: var(--ink-mute)">{{ "%.0f"|format(c.duration_ms) }}ms</td>
+      <td><a href="/trace/{{ c.samples[0].trace_id }}"><span class="chip">spans</span></a></td>
     </tr>
     {% if c.failures %}
-    <tr><td></td><td colspan="6">
-      {% for f in c.failures %}
-        <div><span class="fail">×</span> <code>{{ f.name }}</code>
-        {% if f.detail %}<span class="sub">— {{ f.detail }}</span>{% endif %}</div>
-      {% endfor %}
-    </td></tr>
+    <tr class="sub">
+      <td></td>
+      <td colspan="6">
+        <div class="fails">
+        {% for f in c.failures %}
+          <div class="failrow">
+            <span class="x">✕</span> <code>{{ f.name }}</code>{% if f.detail %}
+            <span style="color: var(--ink-mute)">— {{ f.detail }}</span>{% endif %}
+          </div>
+        {% endfor %}
+        </div>
+      </td>
+    </tr>
     {% endif %}
   {% endfor %}
   </tbody>
 </table></div>
+
+<div class="jump"><a href="/runs"><span class="arrow" style="transform:rotate(180deg)">→</span> All runs</a></div>
 {% endblock %}
