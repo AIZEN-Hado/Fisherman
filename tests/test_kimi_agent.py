@@ -140,5 +140,5 @@ class TestChatContract:
 class TestMissingDependency:
     def test_missing_litellm_raises_helpful_error(self, monkeypatch):
         monkeypatch.setitem(sys.modules, "litellm", None)
-        with pytest.raises(RuntimeError, match="agent-eval\\[llm\\]"):
+        with pytest.raises(RuntimeError, match="fisherman\\[llm\\]"):
             kimi_agent.agent("hi")

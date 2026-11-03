@@ -1,6 +1,6 @@
 """Statistical comparison of two runs — the CI gate's decision logic.
 
-Shared by `agent-eval compare` and the web dashboard so the verdict shown in a
+Shared by `fisherman compare` and the web dashboard so the verdict shown in a
 browser is computed by exactly the same code that blocks a merge.
 """
 

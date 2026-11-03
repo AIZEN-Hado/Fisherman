@@ -8,10 +8,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed — distribution renamed
 
-- **Distribution is now `agent-eval-gate`.** `agent-eval` on PyPI is an
+- **Distribution is now `fisherman`.** `fisherman` on PyPI is an
   unrelated project (0.1.55, 54 releases), so that name can never be published
-  to. The import package stays `agent_eval` and the console script stays
-  `agent-eval`, so no code, imports or docs examples change — only
+  to. The import package stays `fisherman` and the console script stays
+  `fisherman`, so no code, imports or docs examples change — only
   `pip install <name>`. See `docs/PUBLISHING.md`.
 
 ### Added — dashboard design pass
@@ -50,12 +50,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
-- **Web dashboard** (`pip install agent-eval[web]`) — seven read-only routes
+- **Web dashboard** (`pip install fisherman[web]`) — seven read-only routes
   over a recorded eval database, including a `/compare` verdict computed by the
-  same code path as the CI gate. `uvicorn agent_eval.web:app`.
-- **Configurable model pricing** via `$AGENT_EVAL_PRICING` (see
+  same code path as the CI gate. `uvicorn fisherman.web:app`.
+- **Configurable model pricing** via `$FISHERMAN_PRICING` (see
   `pricing.example.yaml`), so pricing is configuration rather than source.
-- **`compare_runs()`** in a new `agent_eval.compare` module — the gate's
+- **`compare_runs()`** in a new `fisherman.compare` module — the gate's
   decision logic, now shared by the CLI and the dashboard.
 - **`Storage(read_only=True)`** opens SQLite with `mode=ro` and skips schema
   setup.

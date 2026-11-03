@@ -1,4 +1,4 @@
-from agent_eval.diff import diff_runs, tool_sequence
+from fisherman.diff import diff_runs, tool_sequence
 
 
 def _record(storage, run_id, case_id, passed, output, trace_id, sample_idx=0):

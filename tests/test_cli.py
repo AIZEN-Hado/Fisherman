@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent_eval.cli import _load_agent, main
-from agent_eval.storage import Storage
+from fisherman.cli import _load_agent, main
+from fisherman.storage import Storage
 
 GOLDEN_PATH = Path(__file__).resolve().parent.parent / "examples" / "golden.yaml"
 
@@ -382,3 +382,18 @@ class TestAlphaValidation:
             main(["run", "--cases", str(cases), "--agent", "fake_agents_mod:good_agent",
                   "--db", db_path, "--run-id", run_id])
         assert main(["compare", "A", "B", "--alpha", "0.01", "--db", db_path]) == 0
+
+
+class TestLoadAgentFromCwd:
+    """An installed console script has no cwd on sys.path; _load_agent adds it."""
+
+    def test_imports_agent_module_from_cwd(self, tmp_path, monkeypatch):
+        (tmp_path / "cwd_only_agent.py").write_text("def agent(q):\n    return 'ok'\n")
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(sys, "path", [p for p in sys.path if p not in ("", str(tmp_path))])
+        assert _load_agent("cwd_only_agent:agent")("x") == "ok"
+
+    def test_missing_module_names_the_directory(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        with pytest.raises(ValueError, match="cannot import module 'nope_not_here'"):
+            _load_agent("nope_not_here:agent")

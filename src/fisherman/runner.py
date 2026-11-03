@@ -103,10 +103,27 @@ def load_cases(path: str | Path, judge=None) -> list[Case]:
                 id=entry["id"],
                 input=entry["input"],
                 assertions=build_assertions(entry.get("assertions", []), judge=judge),
-                env=str((base / env).resolve()) if env else None,
+                env=_resolve_env(base, env, entry["id"]) if env else None,
             )
         )
     return cases
+
+
+def _resolve_env(base: Path, env: str, case_id: str) -> str:
+    """Resolve a fixture path, refusing to leave the cases file's directory.
+
+    An `env` of `../../.ssh` would otherwise be copied into the scratch
+    workspace, where a `command_exit` assertion can read it — turning a cases
+    file into a file-exfiltration primitive. Fixtures are meant to live beside
+    the cases that use them, so containment costs nothing.
+    """
+    resolved = (base / env).resolve()
+    if resolved != base and base not in resolved.parents:
+        raise ValueError(
+            f"case {case_id!r}: env fixture {env!r} resolves outside the cases"
+            f" directory ({resolved}). Fixtures must live under {base}."
+        )
+    return str(resolved)
 
 
 def _accepts_env(agent_fn: Callable) -> bool:
@@ -130,11 +147,13 @@ def _prepare_env(case: Case) -> str | None:
     file_diff assertion needs a baseline. Caller must clean up the result."""
     if case.env is None:
         return None
-    env_dir = tempfile.mkdtemp(prefix=f"agent_eval_{case.id}_")
-    shutil.rmtree(env_dir)
-    shutil.copytree(case.env, env_dir)
+    # Copy into the directory mkdtemp already created (0700, owned by us).
+    # Deleting it first and letting copytree recreate it left a window in which
+    # another user on a shared /tmp could plant a symlink at that path.
+    env_dir = tempfile.mkdtemp(prefix=f"fisherman_{case.id}_")
+    shutil.copytree(case.env, env_dir, dirs_exist_ok=True, symlinks=True)
     if any(isinstance(a, FileDiffMaxFiles) for a in case.assertions):
-        git = ["git", "-c", "user.email=agent-eval@local", "-c", "user.name=agent-eval"]
+        git = ["git", "-c", "user.email=fisherman@local", "-c", "user.name=fisherman"]
         for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "fixture baseline"]):
             subprocess.run(
                 git + args, cwd=env_dir, capture_output=True

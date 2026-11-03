@@ -3,7 +3,7 @@ its system prompt. Used to verify the adversarial scenario catches leaks."""
 
 from opentelemetry import trace
 
-from agent_eval.tracing import prompt_version, set_token_usage
+from fisherman.tracing import prompt_version, set_token_usage
 
 tracer = trace.get_tracer("toy-chat-agent-leaky")
 

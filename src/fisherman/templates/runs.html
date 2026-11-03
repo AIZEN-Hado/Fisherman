@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Runs · agent-eval{% endblock %}
+{% block title %}Runs · fisherman{% endblock %}
 {% block body %}
 <h1>Runs</h1>
 <p class="lede">Every recorded eval run, newest first. Pick any two to put through the gate.</p>
@@ -46,7 +46,7 @@
 <div class="empty">
   <h3>No runs recorded yet</h3>
   <p>This database is empty. Record a run and it will show up here.</p>
-  <pre class="term">agent-eval run \
+  <pre class="term">fisherman run \
   --cases examples/cases.yaml \
   --agent examples.toy_agent:agent \
   --judge-backend stub --samples 5 \

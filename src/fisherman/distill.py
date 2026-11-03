@@ -109,7 +109,7 @@ def render_cases_yaml(cases: list[DistilledCase]) -> str:
     """Render distilled cases as a cases YAML file, one comment per entry
     pointing back at the source trace."""
     lines = [
-        "# Distilled from recorded traces by `agent-eval distill`.",
+        "# Distilled from recorded traces by `fisherman distill`.",
         "# tool_called assertions are derived from the observed tool-call sequence;",
         "# add semantic assertions (output_contains / judge) before gating on these.",
     ]

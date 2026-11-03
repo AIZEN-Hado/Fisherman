@@ -1,6 +1,6 @@
 import pytest
 
-from agent_eval.stats import (
+from fisherman.stats import (
     calibration_metrics,
     cohen_kappa,
     confusion_counts,

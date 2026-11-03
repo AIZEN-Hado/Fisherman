@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import pytest
 
-from agent_eval.storage import Storage
+from fisherman.storage import Storage
 
-fastapi = pytest.importorskip("fastapi", reason="install agent-eval[web]")
+fastapi = pytest.importorskip("fastapi", reason="install fisherman[web]")
 from fastapi.testclient import TestClient  # noqa: E402
 
 
@@ -63,7 +63,7 @@ def seeded_db(tmp_path):
 
 @pytest.fixture
 def client(seeded_db, monkeypatch):
-    from agent_eval import web
+    from fisherman import web
 
     monkeypatch.setenv(web.DB_ENV_VAR, seeded_db)
     return TestClient(web.app, raise_server_exceptions=False)
@@ -132,7 +132,7 @@ class TestRunDetail:
 
 class TestTrace:
     def test_renders_span_waterfall(self, trace_db, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         monkeypatch.setenv(web.DB_ENV_VAR, trace_db)
         client = TestClient(web.app, raise_server_exceptions=False)
@@ -147,7 +147,7 @@ class TestTrace:
 
 class TestMissingDatabase:
     def test_reports_503_not_a_crash(self, tmp_path, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         monkeypatch.setenv(web.DB_ENV_VAR, str(tmp_path / "absent.db"))
         client = TestClient(web.app, raise_server_exceptions=False)
@@ -192,7 +192,7 @@ class TestComparisonCache:
         assert ("GATE WOULD BLOCK" in first.text) == ("GATE WOULD BLOCK" in second.text)
 
     def test_cache_invalidates_when_database_changes(self, seeded_db, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         monkeypatch.setenv(web.DB_ENV_VAR, seeded_db)
         client = TestClient(web.app, raise_server_exceptions=False)
@@ -274,18 +274,18 @@ class TestErrorPages:
         assert resp.json()["detail"].startswith("no results for run")
 
     def test_missing_database_page_shows_recovery_command(self, tmp_path, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         monkeypatch.setenv(web.DB_ENV_VAR, str(tmp_path / "absent.db"))
         client = TestClient(web.app, raise_server_exceptions=False)
         resp = client.get("/runs")
         assert resp.status_code == 503
-        assert "agent-eval run" in resp.text, "a dead end should say how to fix it"
+        assert "fisherman run" in resp.text, "a dead end should say how to fix it"
 
 
 class TestEmptyStates:
     def test_empty_database_explains_what_to_do(self, tmp_path, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         path = str(tmp_path / "empty.db")
         Storage(path).close()  # schema only, no rows
@@ -293,10 +293,10 @@ class TestEmptyStates:
         client = TestClient(web.app, raise_server_exceptions=False)
         html = client.get("/runs").text
         assert "No runs recorded yet" in html
-        assert "agent-eval run" in html
+        assert "fisherman run" in html
 
     def test_no_calibrations_explains_what_to_do(self, tmp_path, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         path = str(tmp_path / "empty2.db")
         Storage(path).close()
@@ -304,12 +304,12 @@ class TestEmptyStates:
         client = TestClient(web.app, raise_server_exceptions=False)
         html = client.get("/calibration").text
         assert "No calibrations recorded" in html
-        assert "agent-eval calibrate" in html
+        assert "fisherman calibrate" in html
 
 
 class TestUnderpoweredWarning:
     def test_small_suite_warns_on_compare_page(self, tmp_path, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         path = str(tmp_path / "small.db")
         storage = Storage(path)
@@ -346,7 +346,7 @@ class TestIndexShowsData:
         assert "Recent runs" in html
 
     def test_falls_back_to_explainer_when_empty(self, tmp_path, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         path = str(tmp_path / "blank.db")
         Storage(path).close()
@@ -354,10 +354,10 @@ class TestIndexShowsData:
         client = TestClient(web.app, raise_server_exceptions=False)
         html = client.get("/").text
         assert "No runs in this database yet" in html
-        assert "agent-eval run" in html
+        assert "fisherman run" in html
 
     def test_index_survives_a_missing_database(self, tmp_path, monkeypatch):
-        from agent_eval import web
+        from fisherman import web
 
         monkeypatch.setenv(web.DB_ENV_VAR, str(tmp_path / "gone.db"))
         client = TestClient(web.app, raise_server_exceptions=False)

@@ -1,8 +1,8 @@
-# agent-eval
+# Fisherman
 
-[![tests](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml/badge.svg)](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/agent-eval-gate)](https://pypi.org/project/agent-eval-gate/)
-[![Python](https://img.shields.io/pypi/pyversions/agent-eval-gate)](https://pypi.org/project/agent-eval-gate/)
+[![tests](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml/badge.svg)](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/fisherman)](https://pypi.org/project/fisherman/)
+[![Python](https://img.shields.io/pypi/pyversions/fisherman)](https://pypi.org/project/fisherman/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **给 LLM agent 用的 CI**——改 prompt、换模型、动工具、重构循环：任何改动
@@ -16,7 +16,7 @@
 
 agent 会悄悄变坏——而且不只是改 prompt 的时候。换个模型版本、改一下工具
 schema、重构 agent 循环代码，同样可能让行为漂移。单元测试帮不上忙：agent
-的行为是概率性的、多轮的、靠工具驱动的。`agent-eval` 把"这次改动有没有让
+的行为是概率性的、多轮的、靠工具驱动的。`fisherman` 把"这次改动有没有让
 效果变差"变成一道有统计依据的 CI 门禁——不管改动来自哪一层，都给出明确的
 拦/放答案。
 
@@ -50,32 +50,35 @@ schema、重构 agent 循环代码，同样可能让行为漂移。单元测试�
 ## 快速开始
 
 ```bash
-# 直接从 git 安装，不需要先发布到 PyPI。
-# 发布名是 `agent-eval-gate`（PyPI 上的 `agent-eval` 是另一个无关的包），
-# 命令名仍然是 `agent-eval`。
-pip install "agent-eval-gate[web] @ git+https://github.com/OWNER/agent-eval"
+# 装一次，在任何项目里都能用 `fisherman` 命令，不需要先发布到 PyPI。
+pipx install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+# 或者用 uv：
+uv tool install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+
+# 或者装进当前环境
+pip install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 
 # 或者从本地 clone 安装
 pip install -e .          # 真实模型裁判/agent 再装 pip install -e ".[llm]"
 
 # 跑静态回归集（离线、确定性的 toy agent）
-python -m agent_eval.cli run --cases examples/cases.yaml \
+python -m fisherman.cli run --cases examples/cases.yaml \
     --agent examples.toy_agent:agent --judge-backend stub --samples 2
 
 # 多轮仿真（脚本化 persona，含提示词泄露攻击场景）
-python -m agent_eval.cli simulate --scenarios examples/scenarios.yaml \
+python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
     --agent examples.toy_chat_agent:agent --judge-backend stub --samples 2
 
 # coding agent 用例（对仓库 fixture 断言工作区终态）
-python -m agent_eval.cli run --cases examples/cases_coding.yaml \
+python -m fisherman.cli run --cases examples/cases_coding.yaml \
     --agent examples.coding_agent:agent
 
 # 门禁：统计对比两次运行
-python -m agent_eval.cli compare baseline candidate    # 退出码 2 = 显著回归
-python -m agent_eval.cli diff baseline candidate       # 轨迹 diff
+python -m fisherman.cli compare baseline candidate    # 退出码 2 = 显著回归
+python -m fisherman.cli diff baseline candidate       # 轨迹 diff
 
 # case 供给：从历史 trace 蒸馏新 case（tool 调用序列派生 tool_called 断言）
-python -m agent_eval.cli distill --out cases_distilled.yaml --limit 50
+python -m fisherman.cli distill --out cases_distilled.yaml --limit 50
 ```
 
 接入真实模型（任何 LiteLLM 支持的 provider；Kimi K3 示例）：
@@ -83,12 +86,12 @@ python -m agent_eval.cli distill --out cases_distilled.yaml --limit 50
 ```bash
 export KIMI_API_KEY=sk-...
 export KIMI_API_BASE=https://api.kimi.com/coding/v1
-python -m agent_eval.cli run --cases examples/cases.yaml \
+python -m fisherman.cli run --cases examples/cases.yaml \
     --agent examples.kimi_agent:agent --judge-backend litellm --judge-model k3 \
     --samples 2 --concurrency 3
 
 # 真实 K3 coding agent：function-calling 循环 + 沙箱化文件/shell 工具
-python -m agent_eval.cli run --cases examples/cases_coding.yaml \
+python -m fisherman.cli run --cases examples/cases_coding.yaml \
     --agent examples.kimi_coding_agent:agent
 ```
 
@@ -96,7 +99,7 @@ python -m agent_eval.cli run --cases examples/cases_coding.yaml \
 
 ```bash
 pip install -e ".[web]"
-AGENT_EVAL_DB=eval.db uvicorn agent_eval.web:app
+FISHERMAN_DB=eval.db uvicorn fisherman.web:app
 ```
 
 七个只读页面：运行历史、每个 case 的通过率与失败断言详情、span 瀑布图、
@@ -107,7 +110,7 @@ AGENT_EVAL_DB=eval.db uvicorn agent_eval.web:app
 `command_exit` 断言本就会执行 shell 命令，公网上接受用户提交的 case
 等于远程代码执行。
 
-`docker build -t agent-eval . && docker run -p 8080:8080 agent-eval`
+`docker build -t fisherman . && docker run -p 8080:8080 fisherman`
 可以起一个自带演示数据的容器——数据库在构建时由离线 toy agent 生成，
 不需要任何 API key，也不需要挂载卷。
 
@@ -123,7 +126,7 @@ my-finetune: [0.20, 0.80]
 ```
 
 ```bash
-export AGENT_EVAL_PRICING=pricing.yaml
+export FISHERMAN_PRICING=pricing.yaml
 ```
 
 对于没有价格的模型，`max_cost_usd` 会**失败**而不是通过。拿未知成本去对
@@ -136,11 +139,11 @@ export AGENT_EVAL_PRICING=pricing.yaml
 - `run`：`fn(str) -> str | {"output", "turns"}`——coding agent 用 `fn(task, env_dir)`
 - `simulate`：`fn(messages: list[dict]) -> str`
 - span 约定：工具 span 带 `tool.name`，LLM span 带 `gen_ai.usage.cost_usd`
-  （`agent_eval.tracing.set_token_usage` 帮你算），prompt 哈希放 `prompt.version`
+  （`fisherman.tracing.set_token_usage` 帮你算），prompt 哈希放 `prompt.version`
 
 ## CI 门禁怎么工作
 
-`.github/workflows/agent-eval.yml`：每个 PR 触发后，用 git worktree 签出
+`.github/workflows/fisherman.yml`：每个 PR 触发后，用 git worktree 签出
 目标分支跑 `baseline`，PR 代码跑 `candidate`，两边共用同一个 SQLite 库的
 run id。`diff` 永远输出轨迹对比报告；`compare` 发现显著回归时以退出码 2
 拦截合并。示例完全离线（stub 裁判），CI 不需要配任何密钥。
@@ -148,7 +151,7 @@ run id。`diff` 永远输出轨迹对比报告；`compare` 发现显著回归时
 ## 目录结构
 
 ```
-src/agent_eval/   tracing · storage · assertions · judge · retry · calibration
+src/fisherman/   tracing · storage · assertions · judge · retry · calibration
                   stats · compare · simulation · diff · distill · runner · cli
                   web + templates/   （只读看板，[web] extra）
 examples/         toy + 真实（Kimi K3）agent、case、场景、金标集

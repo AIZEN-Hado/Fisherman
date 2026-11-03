@@ -2,11 +2,16 @@ name: release
 
 # Publishes to PyPI when a vX.Y.Z tag is pushed. Uses Trusted Publishing, so
 # no API token is stored: configure the publisher once at
-# https://pypi.org/manage/project/agent-eval/settings/publishing/
+# https://pypi.org/manage/project/fisherman/settings/publishing/
 
 on:
   push:
     tags: ["v*"]
+
+# Least privilege: the default job token inherits the repository setting,
+# which may be write. Jobs that need more raise it themselves.
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -21,7 +26,7 @@ jobs:
       - name: Fail if the tag does not match the packaged version
         run: |
           tag="${GITHUB_REF_NAME#v}"
-          built=$(ls dist/*.tar.gz | sed -E 's/.*agent_eval-(.*)\.tar\.gz/\1/')
+          built=$(ls dist/*.tar.gz | sed -E 's/.*fisherman-(.*)\.tar\.gz/\1/')
           test "$tag" = "$built" || {
             echo "tag $tag != packaged version $built"; exit 1; }
       - uses: actions/upload-artifact@v4

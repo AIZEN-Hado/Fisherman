@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ status }} · agent-eval{% endblock %}
+{% block title %}{{ status }} · fisherman{% endblock %}
 {% block body %}
 <h1>{{ heading }}</h1>
 <p class="lede">{{ detail }}</p>
@@ -9,15 +9,15 @@
   <h3>No database to read</h3>
   <p>
     The dashboard renders a database the CLI has already written. Record a run,
-    then point <code>$AGENT_EVAL_DB</code> at the result.
+    then point <code>$FISHERMAN_DB</code> at the result.
   </p>
-  <pre class="term">agent-eval run \
+  <pre class="term">fisherman run \
   --cases examples/cases.yaml \
   --agent examples.toy_agent:agent \
   --judge-backend stub --samples 5 \
   --run-id baseline --db eval.db
 
-AGENT_EVAL_DB=eval.db uvicorn agent_eval.web:app</pre>
+FISHERMAN_DB=eval.db uvicorn fisherman.web:app</pre>
 </div>
 {% endif %}
 

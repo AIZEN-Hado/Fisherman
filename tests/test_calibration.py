@@ -3,13 +3,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent_eval.calibration import (
+from fisherman.calibration import (
     GoldenItem,
     load_golden,
     run_calibration,
     store_calibration,
 )
-from agent_eval.judge import Judge, StubBackend
+from fisherman.judge import Judge, StubBackend
 
 GOLDEN_PATH = Path(__file__).resolve().parent.parent / "examples" / "golden.yaml"
 

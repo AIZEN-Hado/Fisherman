@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Judge calibration · agent-eval{% endblock %}
+{% block title %}Judge calibration · fisherman{% endblock %}
 {% block body %}
 <h1>Judge calibration</h1>
 <p class="lede">
@@ -88,7 +88,7 @@
 <div class="empty">
   <h3>No calibrations recorded</h3>
   <p>Score your judge against a human-labelled golden set before gating on it.</p>
-  <pre class="term">agent-eval calibrate \
+  <pre class="term">fisherman calibrate \
   --golden examples/golden.yaml \
   --judge-backend stub</pre>
 </div>

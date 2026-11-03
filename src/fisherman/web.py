@@ -12,6 +12,7 @@ so user-submitted cases on a public host would be remote code execution.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -25,10 +26,12 @@ from .compare import Comparison, compare_runs
 from .diff import diff_runs
 from .storage import Storage
 
-DB_ENV_VAR = "AGENT_EVAL_DB"
+logger = logging.getLogger(__name__)
+
+DB_ENV_VAR = "FISHERMAN_DB"
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
-app = FastAPI(title="agent-eval", docs_url=None, redoc_url=None)
+app = FastAPI(title="fisherman", docs_url=None, redoc_url=None)
 
 
 def db_path() -> str:
@@ -38,9 +41,13 @@ def db_path() -> str:
 def _storage() -> Storage:
     path = db_path()
     if not Path(path).exists():
+        # The path goes to the log, not the response: the container binds
+        # 0.0.0.0, so a 503 body is readable by anyone who can reach the port
+        # and should not disclose server filesystem layout.
+        logger.warning("no eval database at %r; set $%s or run the CLI first", path, DB_ENV_VAR)
         raise HTTPException(
             status_code=503,
-            detail=f"no eval database at {path!r}; set ${DB_ENV_VAR} or run the CLI first",
+            detail=f"no eval database available; set ${DB_ENV_VAR} or run the CLI first",
         )
     return Storage(path, read_only=True)
 
@@ -53,7 +60,7 @@ def _cached_comparison(db: str, stamp: tuple, a: str, b: str, alpha: float) -> C
     but it is deterministic (seed=0), so the same inputs always give the same
     verdict. `stamp` is the DB's (mtime, size): it is unused in the body and
     exists only to make the cache self-invalidate when the database changes, so
-    pointing AGENT_EVAL_DB at a DB the CLI is still writing cannot serve a stale
+    pointing FISHERMAN_DB at a DB the CLI is still writing cannot serve a stale
     verdict.
     """
     storage = Storage(db, read_only=True)

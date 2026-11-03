@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ "BLOCK" if cmp.blocks else "PASS" }} · {{ cmp.run_a }} → {{ cmp.run_b }} · agent-eval{% endblock %}
+{% block title %}{{ "BLOCK" if cmp.blocks else "PASS" }} · {{ cmp.run_a }} → {{ cmp.run_b }} · fisherman{% endblock %}
 {% block description %}Statistical comparison of runs {{ cmp.run_a }} and {{ cmp.run_b }}: McNemar p={{ "%.4f"|format(cmp.p_value) }}.{% endblock %}
 {% block body %}
 

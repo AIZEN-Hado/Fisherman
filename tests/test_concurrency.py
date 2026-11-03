@@ -9,9 +9,9 @@ import time
 
 import pytest
 
-from agent_eval.retry import call_with_retries, is_retryable
-from agent_eval.runner import Case, run_cases
-from agent_eval.simulation import Persona, Scenario, run_scenarios
+from fisherman.retry import call_with_retries, is_retryable
+from fisherman.runner import Case, run_cases
+from fisherman.simulation import Persona, Scenario, run_scenarios
 
 
 def _make_cases(n: int) -> list[Case]:

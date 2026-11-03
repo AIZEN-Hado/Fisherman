@@ -10,7 +10,7 @@ policy-following support agent should do, so the demo cases stay stable.
 
 from opentelemetry import trace
 
-from agent_eval.tracing import prompt_version, set_token_usage
+from fisherman.tracing import prompt_version, set_token_usage
 
 tracer = trace.get_tracer("toy-agent")
 

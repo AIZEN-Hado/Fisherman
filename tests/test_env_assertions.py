@@ -6,13 +6,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent_eval.assertions import (
+from fisherman.assertions import (
     CaseContext,
     CommandExit,
     FileDiffMaxFiles,
     build_assertions,
 )
-from agent_eval.runner import Case, _accepts_env, _prepare_env, load_cases, run_cases
+from fisherman.runner import Case, _accepts_env, _prepare_env, load_cases, run_cases
 
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
 
@@ -158,7 +158,7 @@ class TestRunCasesWithEnv:
             return {
                 p
                 for p in Path(tempfile.gettempdir()).iterdir()
-                if p.name.startswith("agent_eval_c_")
+                if p.name.startswith("fisherman_c_")
             }
 
         before = scratch_dirs()

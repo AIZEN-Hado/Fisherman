@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-eval-gate"
+name = "fisherman"
 version = "0.2.0"
 description = "Regression evaluation harness for LLM agents: OTel tracing, SQLite storage, rule assertions, CI gate"
 readme = "README.md"
@@ -30,15 +30,13 @@ llm = ["litellm>=1.0"]
 web = ["fastapi>=0.110", "uvicorn>=0.29", "jinja2>=3.1"]
 
 [project.scripts]
-# Command name is independent of the distribution name: `agent-eval` on PyPI is
-# an unrelated project, but users still type `agent-eval`.
-agent-eval = "agent_eval.cli:main"
+fisherman = "fisherman.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-agent_eval = ["templates/*.html"]
+fisherman = ["templates/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

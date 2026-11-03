@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}agent-eval{% endblock %}</title>
+<title>{% block title %}fisherman{% endblock %}</title>
 <meta name="description" content="{% block description %}Regression evaluation harness for LLM agents: replay the eval suite and let statistics decide whether a change made things worse.{% endblock %}">
 <meta name="color-scheme" content="light dark">
-<meta property="og:title" content="agent-eval — CI for LLM agents">
+<meta property="og:title" content="fisherman — CI for LLM agents">
 <meta property="og:description" content="Statistical regression gate for LLM agents. McNemar + paired bootstrap decide whether a change is a real regression or noise.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%239e612e'/%3E%3Cpath d='M8 20.5 13.5 11l5.5 9.5' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 11v9.5' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -305,7 +305,7 @@
 <a class="skip" href="#content">Skip to content</a>
 
 <div class="topbar"><div class="wrap topbar-in">
-  <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>agent-eval</a>
+  <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>fisherman</a>
   {% set path = request.url.path %}
   <nav class="main" aria-label="Main">
     <a href="/runs" {% if path.startswith("/runs") %}aria-current="page"{% endif %}>Runs</a>

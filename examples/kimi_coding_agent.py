@@ -27,8 +27,8 @@ from pathlib import Path
 
 from opentelemetry import trace
 
-from agent_eval.retry import call_with_retries
-from agent_eval.tracing import prompt_version, set_token_usage
+from fisherman.retry import call_with_retries
+from fisherman.tracing import prompt_version, set_token_usage
 
 tracer = trace.get_tracer("kimi-coding-agent")
 
@@ -178,7 +178,7 @@ def _completion(messages: list[dict]):
         from litellm import completion
     except ImportError as e:
         raise RuntimeError(
-            "kimi_coding_agent requires `pip install agent-eval[llm]`"
+            "kimi_coding_agent requires `pip install fisherman[llm]`"
         ) from e
     model = MODEL
     kwargs: dict = {}

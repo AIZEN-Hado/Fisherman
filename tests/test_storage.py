@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from agent_eval.storage import Storage
+from fisherman.storage import Storage
 
 
 class TestSpans:

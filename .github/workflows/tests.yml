@@ -5,6 +5,11 @@ on:
     branches: [main, master]
   pull_request:
 
+# Least privilege: the default job token inherits the repository setting,
+# which may be write. Jobs that need more raise it themselves.
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -45,10 +50,10 @@ jobs:
       - run: python -m pip install -q -e .
       - name: Static cases run without any API key
         run: |
-          python -m agent_eval.cli run --cases examples/cases.yaml \
+          python -m fisherman.cli run --cases examples/cases.yaml \
             --agent examples.toy_agent:agent --judge-backend stub \
             --samples 2 --db ci.db
       - name: Coding cases run without any API key
         run: |
-          python -m agent_eval.cli run --cases examples/cases_coding.yaml \
+          python -m fisherman.cli run --cases examples/cases_coding.yaml \
             --agent examples.coding_agent:agent --db ci.db

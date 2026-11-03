@@ -4,7 +4,7 @@
 
 **Database: none. API keys: none.**
 
-- The database is **SQLite**, already implemented in `src/agent_eval/storage.py`,
+- The database is **SQLite**, already implemented in `src/fisherman/storage.py`,
   already schema-managed (`SCHEMA` + `_migrate()`), already tested. You ship a
   pre-seeded `demo.db` file inside the container and open it read-only. No
   Postgres, no Supabase, no Mongo, no ORM, no migration tool, no connection
@@ -56,29 +56,29 @@ COPY examples/ examples/
 RUN pip install --no-cache-dir -e ".[web]"
 
 # Deterministic, offline demo data — no API keys, no network.
-# `python -m` (not the `agent-eval` script) so WORKDIR lands on sys.path and
+# `python -m` (not the `fisherman` script) so WORKDIR lands on sys.path and
 # `examples.*` imports resolve; examples/ is not an installed package.
 # `exit 0` at the end: runs with failing cases exit non-zero by design, and
 # the regressed/leaky agents are meant to fail. The DB is what we want.
-RUN python -m agent_eval.cli run --cases examples/cases.yaml \
+RUN python -m fisherman.cli run --cases examples/cases.yaml \
         --agent examples.toy_agent:agent --judge-backend stub \
         --samples 5 --run-id baseline --db demo.db; \
-    python -m agent_eval.cli run --cases examples/cases.yaml \
+    python -m fisherman.cli run --cases examples/cases.yaml \
         --agent examples.toy_agent_regressed:agent --judge-backend stub \
         --samples 5 --run-id candidate --db demo.db; \
-    python -m agent_eval.cli simulate --scenarios examples/scenarios.yaml \
+    python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
         --agent examples.toy_chat_agent:agent --judge-backend stub \
         --samples 3 --run-id baseline --db demo.db; \
-    python -m agent_eval.cli simulate --scenarios examples/scenarios.yaml \
+    python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
         --agent examples.toy_chat_agent_leaky:agent --judge-backend stub \
         --samples 3 --run-id candidate --db demo.db; \
-    python -m agent_eval.cli calibrate --golden examples/golden.yaml \
+    python -m fisherman.cli calibrate --golden examples/golden.yaml \
         --judge-backend stub --db demo.db; \
     test -s demo.db && exit 0
 
-ENV AGENT_EVAL_DB=/app/demo.db
+ENV FISHERMAN_DB=/app/demo.db
 EXPOSE 8080
-CMD ["uvicorn", "agent_eval.web:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "fisherman.web:app", "--host", "0.0.0.0", "--port", "8080"]
 ```
 
 Two things that will bite you if you change this block:
@@ -88,7 +88,7 @@ Two things that will bite you if you change this block:
   breaks on a step that did exactly what it was meant to do.
 - **`python -m`, from `WORKDIR`.** `examples/` has no `__init__.py`, so
   `examples.toy_agent:agent` only imports when the current directory is on
-  `sys.path`. `python -m` adds it; the installed `agent-eval` console script
+  `sys.path`. `python -m` adds it; the installed `fisherman` console script
   does not and dies with `ModuleNotFoundError: No module named 'examples'`.
 
 Verified end to end: this produces 10 cases, baseline 10/10, candidate 3/10, and
@@ -101,7 +101,7 @@ Generating the data at build time keeps `demo.db` out of git.
 
 | Var | Required | Purpose |
 |---|---|---|
-| `AGENT_EVAL_DB` | yes | Path to the SQLite file the web app reads. Set in the Dockerfile. |
+| `FISHERMAN_DB` | yes | Path to the SQLite file the web app reads. Set in the Dockerfile. |
 | `PORT` | host-dependent | Railway/Render inject this; read it in the `CMD` if so. |
 | `KIMI_API_KEY` / `KIMI_API_BASE` | no | Only for real-model CLI runs. **Never set these on the public web host** — the web app makes no model calls. |
 

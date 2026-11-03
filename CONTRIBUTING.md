@@ -18,7 +18,7 @@ opt-in marker instead.
 - `pytest -q` green and `ruff check` clean.
 - New non-trivial logic comes with a test. Bug fixes come with a test that
   fails before the fix.
-- Run `python -m agent_eval.cli run --cases examples/cases.yaml --agent
+- Run `python -m fisherman.cli run --cases examples/cases.yaml --agent
   examples.toy_agent:agent --judge-backend stub` — the offline examples must
   keep working.
 
@@ -34,7 +34,9 @@ suites too small for McNemar to ever reach significance.
 
 So when you add a check, ask what happens when its input is missing, unknown,
 or out of range. If the answer is "it passes", make it fail loudly and say what
-to do about it. `docs/IMPROVEMENTS.md` has the full write-ups.
+to do about it. `docs/IMPROVEMENTS.md` has the full write-ups, and
+`docs/SECURITY_AUDIT.md` covers the same rule applied to the security
+surface — including a judge that the agent under test could steer.
 
 ## Statistics changes
 
@@ -48,7 +50,7 @@ alpha.
 ## Layout
 
 ```
-src/agent_eval/   tracing · storage · assertions · judge · retry · calibration
+src/fisherman/   tracing · storage · assertions · judge · retry · calibration
                   stats · compare · simulation · diff · distill · runner · cli
                   web + templates/
 examples/         toy + real agents, cases, scenarios, golden set

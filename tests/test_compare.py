@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from agent_eval.compare import (
+from fisherman.compare import (
     IMPROVEMENT,
     NO_CHANGE,
     REGRESSION,
@@ -13,7 +13,7 @@ from agent_eval.compare import (
     per_case_pass_rate,
     validate_alpha,
 )
-from agent_eval.storage import Storage
+from fisherman.storage import Storage
 
 
 def _seed(path, run_id, rates):

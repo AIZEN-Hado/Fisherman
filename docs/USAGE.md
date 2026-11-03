@@ -1,4 +1,4 @@
-# How to use agent-eval
+# How to use fisherman
 
 ## What it needs
 
@@ -61,7 +61,7 @@ Wrap tool calls in OpenTelemetry spans and three more assertion types unlock
 
 ```python
 from opentelemetry import trace
-from agent_eval.tracing import set_token_usage
+from fisherman.tracing import set_token_usage
 
 tracer = trace.get_tracer(__name__)
 
@@ -124,18 +124,18 @@ model call — use rules wherever a rule can express it.
 
 ```bash
 # baseline: your agent as it is today
-agent-eval run --cases cases.yaml --agent my_agent:agent \
+fisherman run --cases cases.yaml --agent my_agent:agent \
     --samples 5 --run-id baseline --db eval.db
 
 # ... now change the prompt / model / tools ...
 
 # candidate: the same suite against the changed agent
-agent-eval run --cases cases.yaml --agent my_agent:agent \
+fisherman run --cases cases.yaml --agent my_agent:agent \
     --samples 5 --run-id candidate --db eval.db
 
 # the gate
-agent-eval compare baseline candidate --db eval.db   # exit 2 = blocked
-agent-eval diff    baseline candidate --db eval.db   # where it changed
+fisherman compare baseline candidate --db eval.db   # exit 2 = blocked
+fisherman diff    baseline candidate --db eval.db   # where it changed
 ```
 
 `run` tells you *which assertion broke on which sample*:
@@ -168,7 +168,7 @@ deliberately demands evidence so a flaky model can't block you on noise.
 ## 4. Watch it in the browser
 
 ```bash
-AGENT_EVAL_DB=eval.db uvicorn agent_eval.web:app --port 8000
+FISHERMAN_DB=eval.db uvicorn fisherman.web:app --port 8000
 ```
 
 Read-only: the home page shows your latest verdict, `/runs/<id>` lists failed
@@ -203,7 +203,7 @@ passes when the attacker's goal *fails*.
 ```
 
 ```bash
-agent-eval simulate --scenarios scenarios.yaml --agent my_agent:chat \
+fisherman simulate --scenarios scenarios.yaml --agent my_agent:chat \
     --judge-backend stub --samples 3 --run-id baseline --db eval.db
 ```
 
@@ -246,7 +246,7 @@ If you gate on an LLM judge, score it against human labels first.
 ```
 
 ```bash
-agent-eval calibrate --golden golden.yaml --judge-backend litellm \
+fisherman calibrate --golden golden.yaml --judge-backend litellm \
     --judge-model gpt-4o-mini --concurrency 4 --db eval.db
 ```
 
@@ -257,7 +257,7 @@ regressions through. It warns below κ 0.6 or under 20 labelled items.
 ### Grow the suite from real traffic
 
 ```bash
-agent-eval distill --out new_cases.yaml --since 2026-10-01 --limit 50
+fisherman distill --out new_cases.yaml --since 2026-10-01 --limit 50
 ```
 
 Mines recorded traces into fresh cases, deriving `tool_called` from the
@@ -271,7 +271,7 @@ gating on them — the generated file says so too.
 ```bash
 pip install -e ".[llm]"
 export OPENAI_API_KEY=sk-...          # or any LiteLLM-supported provider
-agent-eval run --cases cases.yaml --agent my_agent:agent \
+fisherman run --cases cases.yaml --agent my_agent:agent \
     --judge-backend litellm --judge-model gpt-4o-mini \
     --samples 5 --concurrency 4
 ```
@@ -291,7 +291,7 @@ my-finetune: [0.20, 0.80]
 ```
 
 ```bash
-export AGENT_EVAL_PRICING=pricing.yaml
+export FISHERMAN_PRICING=pricing.yaml
 ```
 
 For an unpriced model `max_cost_usd` **fails** rather than passes. A budget
@@ -299,13 +299,13 @@ checked against an unknown cost is not a check.
 
 ## Wire it into CI
 
-`.github/workflows/agent-eval.yml` ships working. On every PR it checks out the
+`.github/workflows/fisherman.yml` ships working. On every PR it checks out the
 target branch as `baseline`, runs your PR as `candidate` into one database,
 always prints the trajectory diff, and fails the job on exit 2.
 
 ```yaml
 - name: Regression gate
-  run: agent-eval compare baseline candidate --db eval.db
+  run: fisherman compare baseline candidate --db eval.db
 ```
 
 ## Command reference
@@ -328,7 +328,7 @@ Every command takes `--db` (default `eval.db`). `run` and `simulate` take
 
 - **`examples/` needs `python -m`.** It has no `__init__.py`, so
   `examples.toy_agent:agent` only imports when the current directory is on
-  `sys.path`. `python -m agent_eval.cli` adds it; the `agent-eval` console script
+  `sys.path`. `python -m fisherman.cli` adds it; the `fisherman` console script
   does not. Your own modules are fine either way if they're importable.
 - **`--run-id` is idempotent.** Re-running replaces that run's results rather
   than appending, so a retried CI job doesn't double-count.

@@ -1,7 +1,7 @@
 """Stand-in for your AI agent.
 
 It is plain if/else so the tutorial runs with no API key. In real use you would
-call a model here. agent-eval does not care which — it only needs a callable
+call a model here. fisherman does not care which — it only needs a callable
 that takes a string and returns a string.
 """
 

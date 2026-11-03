@@ -1,8 +1,8 @@
-# Launch Plan — agent-eval dashboard (1 day)
+# Launch Plan — fisherman dashboard (1 day)
 
 ## The situation
 
-There is no website in this repo. `agent-eval` is a Python CLI library:
+There is no website in this repo. `fisherman` is a Python CLI library:
 2,252 lines across 13 modules, 249 passing tests, zero lines of web code
 (no FastAPI/Flask/Django/React, no HTML, no templates).
 
@@ -14,7 +14,7 @@ all the hard parts already exist and the web layer is pure presentation.
 
 | Need | Already in repo |
 |---|---|
-| Data store + schema | `src/agent_eval/storage.py` — SQLite, 4 tables |
+| Data store + schema | `src/fisherman/storage.py` — SQLite, 4 tables |
 | Run history | `Storage.list_runs()` |
 | Case results + assertions | `Storage.get_run_results()` |
 | Trace spans | `Storage.get_spans()`, `list_trace_roots()` |
@@ -66,19 +66,19 @@ Before building the image, run the offline examples to generate `demo.db`:
 
 ```bash
 # Must run from the repo root with `python -m` — see the note below.
-python -m agent_eval.cli run --cases examples/cases.yaml \
+python -m fisherman.cli run --cases examples/cases.yaml \
     --agent examples.toy_agent:agent --judge-backend stub \
     --samples 5 --run-id baseline --db demo.db
-python -m agent_eval.cli run --cases examples/cases.yaml \
+python -m fisherman.cli run --cases examples/cases.yaml \
     --agent examples.toy_agent_regressed:agent --judge-backend stub \
     --samples 5 --run-id candidate --db demo.db
-python -m agent_eval.cli simulate --scenarios examples/scenarios.yaml \
+python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
     --agent examples.toy_chat_agent:agent --judge-backend stub \
     --samples 3 --run-id baseline --db demo.db
-python -m agent_eval.cli simulate --scenarios examples/scenarios.yaml \
+python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
     --agent examples.toy_chat_agent_leaky:agent --judge-backend stub \
     --samples 3 --run-id candidate --db demo.db
-python -m agent_eval.cli calibrate --golden examples/golden.yaml \
+python -m fisherman.cli calibrate --golden examples/golden.yaml \
     --judge-backend stub --db demo.db
 ```
 
@@ -87,8 +87,8 @@ keys** and is deterministic.
 
 **Gotcha, verified the hard way:** `examples/` has no `__init__.py`, so
 `examples.toy_agent:agent` is importable only when the current directory is on
-`sys.path`. `python -m agent_eval.cli` from the repo root puts it there; the
-installed `agent-eval` console script does **not**, and fails with
+`sys.path`. `python -m fisherman.cli` from the repo root puts it there; the
+installed `fisherman` console script does **not**, and fails with
 `ModuleNotFoundError: No module named 'examples'`. Use `python -m` for anything
 that loads an example agent, and make sure the Dockerfile's `WORKDIR` is the
 directory holding `examples/`. `toy_agent_regressed` and `toy_chat_agent_leaky`
@@ -108,7 +108,7 @@ surface.
 
 | Block | Work | Done when |
 |---|---|---|
-| 1 (1h) | `pip install -e ".[web]"`, add `web` extra (`fastapi`, `uvicorn`, `jinja2`), create `src/agent_eval/web.py` with the app + `Storage` dependency opened read-only | `uvicorn agent_eval.web:app` serves `/runs` with real rows |
+| 1 (1h) | `pip install -e ".[web]"`, add `web` extra (`fastapi`, `uvicorn`, `jinja2`), create `src/fisherman/web.py` with the app + `Storage` dependency opened read-only | `uvicorn fisherman.web:app` serves `/runs` with real rows |
 | 2 (2h) | `/runs`, `/runs/{id}`, `/trace/{id}` templates + base layout + CSS | Three pages render the seeded demo data |
 | 3 (2h) | `/compare` and `/diff` — reuse `mcnemar_exact`, `paired_bootstrap`, `diff_runs` verbatim; verdict banner | Comparing `baseline` vs `candidate` shows a BLOCK verdict |
 | 4 (1h) | `/calibration` + landing page `/` with the pipeline diagram and feature grid | A stranger understands the project from `/` alone |

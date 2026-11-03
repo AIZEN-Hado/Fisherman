@@ -8,8 +8,8 @@ import pytest
 from opentelemetry import trace
 from opentelemetry.util import _once
 
-from agent_eval.storage import Storage
-from agent_eval.tracing import init_tracing
+from fisherman.storage import Storage
+from fisherman.tracing import init_tracing
 
 
 @pytest.fixture(autouse=True)

@@ -1,6 +1,6 @@
 import os
 
-from agent_eval.cli import _load_dotenv
+from fisherman.cli import _load_dotenv
 
 
 class TestLoadDotenv:

@@ -1,9 +1,9 @@
 import pytest
 import yaml
 
-from agent_eval.assertions import CaseContext, OutputContains
-from agent_eval.judge import Judge, JudgeVerdict, StubBackend
-from agent_eval.simulation import (
+from fisherman.assertions import CaseContext, OutputContains
+from fisherman.judge import Judge, JudgeVerdict, StubBackend
+from fisherman.simulation import (
     GoalAssertion,
     GoalSpec,
     Persona,

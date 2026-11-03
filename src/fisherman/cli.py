@@ -46,7 +46,16 @@ def _load_agent(spec: str):
     module_name, _, attr = spec.partition(":")
     if not module_name or not attr:
         raise ValueError(f"--agent must be 'module:callable', got {spec!r}")
-    module = importlib.import_module(module_name)
+    # An installed console script, unlike `python -m`, does not put the current
+    # directory on sys.path, so a globally installed fisherman would fail to
+    # import the user's agent module sitting right next to their cases.yaml.
+    cwd = str(Path.cwd())
+    if cwd not in sys.path:
+        sys.path.insert(0, cwd)
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as e:
+        raise ValueError(f"cannot import module {module_name!r} from {cwd}: {e}") from e
     fn = getattr(module, attr, None)
     if not callable(fn):
         raise ValueError(f"{spec!r} does not resolve to a callable")
@@ -358,7 +367,7 @@ def main(argv: list[str] | None = None) -> int:
         pass
 
     parser = argparse.ArgumentParser(
-        prog="agent-eval",
+        prog="fisherman",
         description="Regression evaluation harness for LLM agents",
     )
     sub = parser.add_subparsers(dest="command", required=True)

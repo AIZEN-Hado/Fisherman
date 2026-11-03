@@ -4,7 +4,7 @@ import logging
 import pytest
 from opentelemetry.sdk.trace.export import SpanExportResult
 
-from agent_eval.tracing import (
+from fisherman.tracing import (
     COST_PER_MTOK,
     PRICING_ENV_VAR,
     UNPRICED_ATTR,
@@ -173,6 +173,6 @@ class TestInitTracing:
 
     def test_export_failure_is_logged(self, storage, caplog):
         exporter = SQLiteSpanExporter(storage)
-        with caplog.at_level(logging.ERROR, logger="agent_eval.tracing"):
+        with caplog.at_level(logging.ERROR, logger="fisherman.tracing"):
             exporter.export([object()])
         assert "failed to persist span" in caplog.text

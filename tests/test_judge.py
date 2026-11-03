@@ -1,8 +1,8 @@
 
 import pytest
 
-from agent_eval.assertions import CaseContext
-from agent_eval.judge import (
+from fisherman.assertions import CaseContext
+from fisherman.judge import (
     Judge,
     JudgeAssertion,
     LiteLLMBackend,
@@ -189,5 +189,5 @@ class TestLiteLLMBackendConstruction:
             return real_import(name, *args, **kwargs)
 
         monkeypatch.setattr(builtins, "__import__", blocked)
-        with pytest.raises(RuntimeError, match=r"agent-eval\[llm\]"):
+        with pytest.raises(RuntimeError, match=r"fisherman\[llm\]"):
             LiteLLMBackend().complete("hello")

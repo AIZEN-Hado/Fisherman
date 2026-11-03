@@ -1,5 +1,5 @@
 # USD per 1M tokens: model: [prompt_rate, completion_rate]
-# Point $AGENT_EVAL_PRICING at a copy of this file to price models that are not
+# Point $FISHERMAN_PRICING at a copy of this file to price models that are not
 # in the built-in table. Unpriced models make max_cost_usd assertions fail —
 # a budget cannot be verified against an unknown cost.
 claude-sonnet-4-5: [3.00, 15.00]

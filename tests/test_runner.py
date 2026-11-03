@@ -2,9 +2,9 @@ import pytest
 import yaml
 from opentelemetry import trace
 
-from agent_eval.assertions import MaxTurns, OutputContains, ToolCalled
-from agent_eval.judge import Judge, StubBackend
-from agent_eval.runner import Case, _normalize_agent_result, load_cases, run_cases
+from fisherman.assertions import MaxTurns, OutputContains, ToolCalled
+from fisherman.judge import Judge, StubBackend
+from fisherman.runner import Case, _normalize_agent_result, load_cases, run_cases
 
 
 class TestNormalizeAgentResult:

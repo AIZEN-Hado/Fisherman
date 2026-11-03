@@ -1,6 +1,6 @@
 # Improvements
 
-Findings from reading all 13 modules of `src/agent_eval/` (2,252 lines).
+Findings from reading all 13 modules of `src/fisherman/` (2,252 lines).
 Verified: 249/249 tests pass on Python 3.13.
 
 **The engine is in good shape** — clean module boundaries, no circular imports,
@@ -105,7 +105,7 @@ the moment anyone swaps in `BatchSpanProcessor`.
 
 ## P1 — credibility and reach
 
-### 4. `pip install agent-eval` does not work
+### 4. `pip install fisherman` does not work
 
 The README's first instruction is `pip install -e .`. For a project positioning
 itself as CI infrastructure, not being on PyPI is the single biggest credibility

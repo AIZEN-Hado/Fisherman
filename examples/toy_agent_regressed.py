@@ -1,10 +1,10 @@
 """Simulates a prompt regression: someone 'simplified' the system prompt and
 the agent stopped stating the refund policy and skipped the order lookup.
-Used to demo `agent-eval compare` catching a significant regression."""
+Used to demo `fisherman compare` catching a significant regression."""
 
 from opentelemetry import trace
 
-from agent_eval.tracing import prompt_version, set_token_usage
+from fisherman.tracing import prompt_version, set_token_usage
 
 tracer = trace.get_tracer("toy-agent-regressed")
 

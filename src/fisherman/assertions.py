@@ -109,7 +109,7 @@ class MaxCostUsd:
                 False,
                 f"cannot price model(s) {models}: recorded ${ctx.cost_usd:.6f} is a"
                 f" lower bound, so a ${self.limit:.6f} budget cannot be verified."
-                f" Add the model to a pricing YAML and set $AGENT_EVAL_PRICING.",
+                f" Add the model to a pricing YAML and set $FISHERMAN_PRICING.",
             )
         passed = ctx.cost_usd <= self.limit
         return AssertionResult(

@@ -1,8 +1,8 @@
-# agent-eval
+# Fisherman
 
-[![tests](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml/badge.svg)](https://github.com/OWNER/agent-eval/actions/workflows/tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/agent-eval-gate)](https://pypi.org/project/agent-eval-gate/)
-[![Python](https://img.shields.io/pypi/pyversions/agent-eval-gate)](https://pypi.org/project/agent-eval-gate/)
+[![tests](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml/badge.svg)](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/fisherman)](https://pypi.org/project/fisherman/)
+[![Python](https://img.shields.io/pypi/pyversions/fisherman)](https://pypi.org/project/fisherman/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **CI for LLM agents** — change the prompt, swap the model, edit a tool,
@@ -18,7 +18,7 @@ English | [中文](README.zh-CN.md)
 Agents break silently, and not just when you touch the prompt — swapping a
 model version, editing a tool schema, or refactoring the agent loop can shift
 behavior just as much. Unit tests don't help: agent behavior is probabilistic,
-multi-turn, and tool-driven. `agent-eval` turns "did this change make things
+multi-turn, and tool-driven. `fisherman` turns "did this change make things
 worse?" into a CI gate with a yes/no answer backed by statistical tests —
 whatever layer the change came from.
 
@@ -56,7 +56,7 @@ any agent change → run eval suite (baseline vs candidate) → McNemar + bootst
 ## What the gate looks like
 
 ```
-$ agent-eval compare baseline candidate
+$ fisherman compare baseline candidate
 
 compare  A=baseline -> B=candidate  (8 common cases)
 
@@ -79,38 +79,42 @@ pushes the real false-block rate above the stated alpha.
 
 New here? Start with the **[5-minute tutorial](tutorial/README.md)** — break an agent on purpose and watch the tool catch it.
 
-Full reference: **[docs/USAGE.md](docs/USAGE.md)** · Contributing: **[CONTRIBUTING.md](CONTRIBUTING.md)**
+Full reference: **[docs/USAGE.md](docs/USAGE.md)** · Security: **[docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md)** · Contributing: **[CONTRIBUTING.md](CONTRIBUTING.md)**
 
 ## Quickstart
 
 ```bash
-# Install straight from git — no PyPI release needed.
-# Distribution is `agent-eval-gate` (`agent-eval` on PyPI is an
-# unrelated project); the command you type stays `agent-eval`.
-pip install "agent-eval-gate[web] @ git+https://github.com/OWNER/agent-eval"
+# Install once, use `fisherman` in any project — no PyPI release needed.
+pipx install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+# or, with uv:
+uv tool install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+
+# or into the current environment
+pip install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 
 # or from a clone
 pip install -e ".[web]"         # add [llm] for real-model judge/agents
 
 # run the static regression suite (offline, deterministic toy agent)
-python -m agent_eval.cli run --cases examples/cases.yaml \
+# (`fisherman` and `python -m fisherman.cli` are interchangeable)
+fisherman run --cases examples/cases.yaml \
     --agent examples.toy_agent:agent --judge-backend stub --samples 2
 
 # multi-turn simulation against scripted personas (incl. a prompt-leak attack)
-python -m agent_eval.cli simulate --scenarios examples/scenarios.yaml \
+fisherman simulate --scenarios examples/scenarios.yaml \
     --agent examples.toy_chat_agent:agent --judge-backend stub --samples 2
 
 # coding-agent cases (workspace-state assertions on a repo fixture)
-python -m agent_eval.cli run --cases examples/cases_coding.yaml \
+python -m fisherman.cli run --cases examples/cases_coding.yaml \
     --agent examples.coding_agent:agent
 
 # the gate: statistically compare two runs
-python -m agent_eval.cli compare baseline candidate    # exit 2 = significant regression
-python -m agent_eval.cli diff baseline candidate       # trajectory diff
+python -m fisherman.cli compare baseline candidate    # exit 2 = significant regression
+python -m fisherman.cli diff baseline candidate       # trajectory diff
 
 # case supply: distill new cases from recorded traces (tool_called derived
 # from the observed tool-call sequence)
-python -m agent_eval.cli distill --out cases_distilled.yaml --limit 50
+python -m fisherman.cli distill --out cases_distilled.yaml --limit 50
 ```
 
 Plug in a real model (any LiteLLM-supported provider; Kimi K3 example):
@@ -118,12 +122,12 @@ Plug in a real model (any LiteLLM-supported provider; Kimi K3 example):
 ```bash
 export KIMI_API_KEY=sk-...
 export KIMI_API_BASE=https://api.kimi.com/coding/v1
-python -m agent_eval.cli run --cases examples/cases.yaml \
+python -m fisherman.cli run --cases examples/cases.yaml \
     --agent examples.kimi_agent:agent --judge-backend litellm --judge-model k3 \
     --samples 2 --concurrency 3
 
 # real K3 coding agent: function-calling loop with sandboxed file/shell tools
-python -m agent_eval.cli run --cases examples/cases_coding.yaml \
+python -m fisherman.cli run --cases examples/cases_coding.yaml \
     --agent examples.kimi_coding_agent:agent
 ```
 
@@ -135,13 +139,13 @@ trajectory assertions:
 - `run`: `fn(str) -> str | {"output", "turns"}` — or `fn(task, env_dir)` for coding agents
 - `simulate`: `fn(messages: list[dict]) -> str`
 - spans: `tool.name` on tool spans, `gen_ai.usage.cost_usd` on LLM spans
-  (`agent_eval.tracing.set_token_usage` does the math), `prompt.version` hash
+  (`fisherman.tracing.set_token_usage` does the math), `prompt.version` hash
 
 ## Web dashboard
 
 ```bash
 pip install -e ".[web]"
-AGENT_EVAL_DB=eval.db uvicorn agent_eval.web:app
+FISHERMAN_DB=eval.db uvicorn fisherman.web:app
 ```
 
 Seven read-only pages over a recorded database: run history, per-case pass
@@ -153,7 +157,7 @@ Read-only by design: the DB opens `mode=ro` and no route accepts a cases file.
 `command_exit` assertions run shell commands by design, so user-submitted cases
 on a public host would be remote code execution.
 
-`docker build -t agent-eval . && docker run -p 8080:8080 agent-eval` serves a
+`docker build -t fisherman . && docker run -p 8080:8080 fisherman` serves a
 self-contained demo whose database is seeded at build time by the offline toy
 agents — no API keys, no volume.
 
@@ -169,7 +173,7 @@ my-finetune: [0.20, 0.80]
 ```
 
 ```bash
-export AGENT_EVAL_PRICING=pricing.yaml
+export FISHERMAN_PRICING=pricing.yaml
 ```
 
 For an unpriced model, `max_cost_usd` **fails** rather than passes. A budget
@@ -178,7 +182,7 @@ unpriced model as free would make the assertion a no-op.
 
 ## How the CI gate works
 
-`.github/workflows/agent-eval.yml`: on every PR, a worktree of the target
+`.github/workflows/fisherman.yml`: on every PR, a worktree of the target
 branch runs as `baseline`, your PR runs as `candidate`, both share run ids in
 one SQLite DB. `diff` always prints a trajectory report; `compare` exits 2 on
 significant regression and blocks the merge. The examples run fully offline
@@ -187,7 +191,7 @@ significant regression and blocks the merge. The examples run fully offline
 ## Layout
 
 ```
-src/agent_eval/   tracing · storage · assertions · judge · retry · calibration
+src/fisherman/   tracing · storage · assertions · judge · retry · calibration
                   stats · compare · simulation · diff · distill · runner · cli
                   web + templates/   (read-only dashboard, [web] extra)
 examples/         toy + real (Kimi K3) agents, cases, scenarios, golden set

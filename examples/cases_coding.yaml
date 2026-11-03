@@ -1,6 +1,6 @@
 # Coding-agent cases: each sample runs in a fresh copy of the fixture (`env`),
 # so assertions check the final state of the workspace, not the text output.
-# Run: python -m agent_eval.cli run --cases examples/cases_coding.yaml \
+# Run: python -m fisherman.cli run --cases examples/cases_coding.yaml \
 #        --agent examples.coding_agent:agent --db eval.db
 - id: fix_add_bug
   input: "calc.py 里的 add 函数有 bug，请修复并让 check.py 通过"

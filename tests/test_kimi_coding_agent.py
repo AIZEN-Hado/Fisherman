@@ -223,5 +223,5 @@ class TestToolImpls:
 class TestMissingDependency:
     def test_missing_litellm_raises_helpful_error(self, monkeypatch, env_dir):
         monkeypatch.setitem(sys.modules, "litellm", None)
-        with pytest.raises(RuntimeError, match="agent-eval\\[llm\\]"):
+        with pytest.raises(RuntimeError, match="fisherman\\[llm\\]"):
             kca.agent("hi", env_dir)

@@ -1,6 +1,6 @@
 import pytest
 
-from agent_eval.assertions import (
+from fisherman.assertions import (
     CaseContext,
     MaxCostUsd,
     MaxLatencyMs,
@@ -11,7 +11,7 @@ from agent_eval.assertions import (
     ToolCalled,
     build_assertions,
 )
-from agent_eval.judge import Judge, JudgeAssertion, StubBackend
+from fisherman.judge import Judge, JudgeAssertion, StubBackend
 
 
 def ctx(**overrides) -> CaseContext:
@@ -108,7 +108,7 @@ class TestMaxCostUsd:
         r = MaxCostUsd(0.01).check(ctx(cost_usd=0.0, unpriced_models=["mystery-v1"]))
         assert r.passed is False
         assert "cannot price model(s) 'mystery-v1'" in r.detail
-        assert "AGENT_EVAL_PRICING" in r.detail
+        assert "FISHERMAN_PRICING" in r.detail
 
     def test_unpriced_fails_even_when_recorded_cost_is_under_budget(self):
         r = MaxCostUsd(100.0).check(ctx(cost_usd=0.001, unpriced_models=["mystery-v1"]))

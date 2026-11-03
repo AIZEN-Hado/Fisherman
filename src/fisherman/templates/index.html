@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}agent-eval — CI for LLM agents{% endblock %}
+{% block title %}fisherman — CI for LLM agents{% endblock %}
 {% block body %}
 
 {% if runs %}
@@ -98,15 +98,15 @@
   <h3>No runs in this database yet</h3>
   <p>Record two runs of your agent and this page will show the gate verdict between them.</p>
   <pre class="term"># 1. baseline: your agent as it is today
-agent-eval run --cases cases.yaml --agent my_agent:agent \
+fisherman run --cases cases.yaml --agent my_agent:agent \
     --samples 5 --run-id baseline --db eval.db
 
 # 2. change the prompt / model / tools, then:
-agent-eval run --cases cases.yaml --agent my_agent:agent \
+fisherman run --cases cases.yaml --agent my_agent:agent \
     --samples 5 --run-id candidate --db eval.db
 
 # 3. let statistics decide
-agent-eval compare baseline candidate --db eval.db</pre>
+fisherman compare baseline candidate --db eval.db</pre>
 </div>
 
 <h2>How it works</h2>

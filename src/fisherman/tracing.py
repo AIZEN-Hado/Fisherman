@@ -51,7 +51,7 @@ class SQLiteSpanExporter(SpanExporter):
         return True
 
 
-def init_tracing(storage: Storage, service_name: str = "agent-eval"):
+def init_tracing(storage: Storage, service_name: str = "fisherman"):
     """Set up a global tracer provider that persists spans to SQLite."""
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(SQLiteSpanExporter(storage)))
@@ -73,7 +73,7 @@ COST_PER_MTOK = {
     "k3": (0.60, 2.50),
 }
 
-PRICING_ENV_VAR = "AGENT_EVAL_PRICING"
+PRICING_ENV_VAR = "FISHERMAN_PRICING"
 
 # Attribute set when a model has no known price, so the unpriced model is
 # visible in the trace instead of silently costing $0.
@@ -88,7 +88,7 @@ def load_pricing(path: str | None = None) -> dict[str, tuple[float, float]]:
         claude-sonnet-4-5: [3.00, 15.00]
         my-finetune: [0.20, 0.80]
 
-    Path comes from `path`, else $AGENT_EVAL_PRICING. Model prices change often
+    Path comes from `path`, else $FISHERMAN_PRICING. Model prices change often
     and users run models we have never heard of, so pricing is configuration,
     not source code.
     """

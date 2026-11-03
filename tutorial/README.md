@@ -36,7 +36,7 @@ def agent(question: str) -> str:
 ## 1. Test it, and save the result as "before"
 
 ```bash
-../.venv/bin/python -m agent_eval.cli run \
+../.venv/bin/python -m fisherman.cli run \
     --cases cases.yaml --agent my_agent:agent \
     --samples 3 --run-id before --db tut.db
 ```
@@ -58,7 +58,7 @@ human. The kind of edit that sails through code review.
 ## 3. Test again, save as "after"
 
 ```bash
-../.venv/bin/python -m agent_eval.cli run \
+../.venv/bin/python -m fisherman.cli run \
     --cases cases.yaml --agent my_agent:agent \
     --samples 3 --run-id after --db tut.db
 ```
@@ -73,7 +73,7 @@ Caught — with the exact case and the exact assertion that broke.
 ## 4. Compare the two runs
 
 ```bash
-../.venv/bin/python -m agent_eval.cli compare before after --db tut.db
+../.venv/bin/python -m fisherman.cli compare before after --db tut.db
 ```
 
 ```

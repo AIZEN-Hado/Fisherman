@@ -2,9 +2,9 @@
 
 import yaml
 
-from agent_eval.cli import main
-from agent_eval.distill import distill_cases, parse_since, render_cases_yaml
-from agent_eval.runner import Case, load_cases, run_cases
+from fisherman.cli import main
+from fisherman.distill import distill_cases, parse_since, render_cases_yaml
+from fisherman.runner import Case, load_cases, run_cases
 
 T_OLD = parse_since("2024-01-01")
 T_NEW = parse_since("2025-06-01")
@@ -164,7 +164,7 @@ class TestRender:
 
         # the derived tool_called assertion actually passes against the source trace
         spans = storage.get_spans(f"{0xA1:032x}")
-        from agent_eval.assertions import CaseContext
+        from fisherman.assertions import CaseContext
 
         ctx = CaseContext(case_id="refund", input="能退款吗", output="", turns=1, spans=spans)
         assert loaded[0].assertions[0].check(ctx).passed
@@ -173,7 +173,7 @@ class TestRender:
         seed_trace(storage, fake_span, 0xA1, "refund", "能退款吗")
         cases, _ = distill_cases(storage)
         text = render_cases_yaml(cases)
-        assert "agent-eval distill" in text
+        assert "fisherman distill" in text
         assert f"# trace {0xA1:032x}" in text
         assert yaml.safe_load(text)  # comments must not break parsing
 
