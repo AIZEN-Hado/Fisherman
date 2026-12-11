@@ -80,7 +80,7 @@
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -237,6 +237,7 @@
     color: var(--ink-mute); white-space: nowrap;
     padding: .52rem .85rem; border-bottom: 1px solid var(--line);
   }
+  .scroll thead th { position: static; }
   tbody td { padding: .56rem .85rem; border-bottom: 1px solid var(--line); vertical-align: top; }
   tbody tr:last-child td { border-bottom: 0; }
   tbody tr { transition: background-color .14s ease; }
@@ -280,7 +281,6 @@
   }
   .track .fill.err { background: var(--fail); }
   .trace-table { min-width: 38rem; table-layout: fixed; }
-  .trace-table th { position: static; }
   .trace-table pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .trace-result { margin-bottom: 1.4rem; }
 
