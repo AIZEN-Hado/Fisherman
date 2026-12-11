@@ -14,7 +14,7 @@
 
 **English** · [中文](README.zh-CN.md)
 
-**[⚡ Quickstart](#-quickstart)** &nbsp;·&nbsp; **[🎣 Tutorial](tutorial/README.md)** &nbsp;·&nbsp; **[📖 Usage](docs/USAGE.md)** &nbsp;·&nbsp; **[🔒 Security](docs/SECURITY_AUDIT.md)** &nbsp;·&nbsp; **[🤝 Contributing](CONTRIBUTING.md)**
+**[Live demo](https://fisherman.fizzmoth.dev/)** &nbsp;·&nbsp; **[⚡ Quickstart](#-quickstart)** &nbsp;·&nbsp; **[🎣 Tutorial](tutorial/README.md)** &nbsp;·&nbsp; **[📖 Usage](docs/USAGE.md)** &nbsp;·&nbsp; **[🔒 Security](docs/SECURITY_AUDIT.md)** &nbsp;·&nbsp; **[🤝 Contributing](CONTRIBUTING.md)**
 
 </div>
 
