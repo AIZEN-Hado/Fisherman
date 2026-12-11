@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fisherman diagrams</title>
+<style>body{margin:0;background:#777;display:grid;gap:20px;padding:20px}canvas{display:block}</style></head>
+<body>
+<!-- README graphics, drawn with the Canvas 2D API. Rendered to PNG by render.mjs. -->
+<script>
+const THEMES = {
+  light: { bg: '#faf8f5', panel: '#ffffff', panel2: '#f1ede7', line: '#e4ddd3', text: '#1d1a17', text2: '#5a534c', text3: '#8b837a', accent: '#b4532a', accentSoft: '#f6e3d8', ok: '#2f7d4f', okSoft: '#e2f1e7', bad: '#b8322f', badSoft: '#f8e0de', sea1: '#e8eef2', sea2: '#d3e0e8' },
+  dark:  { bg: '#0f1418', panel: '#161d23', panel2: '#1e2730', line: '#2a3540', text: '#eef1f4', text2: '#b3bcc5', text3: '#7f8a95', accent: '#e08a5c', accentSoft: '#3a2418', ok: '#5fc58a', okSoft: '#13291d', bad: '#f07a74', badSoft: '#3a1a19', sea1: '#13202a', sea2: '#18293a' },
+};
+const FONT = 'Inter, "Helvetica Neue", Arial, sans-serif';
+const MONO = '"JetBrains Mono", "SF Mono", Menlo, Consolas, monospace';
+const DPR = 2;
+
+function make(id, w, h, t) {
+  const c = document.createElement('canvas');
+  c.id = id; c.width = w * DPR; c.height = h * DPR; c.style.width = w + 'px';
+  document.body.append(c);
+  const g = c.getContext('2d'); g.scale(DPR, DPR);
+  g.fillStyle = t.bg; g.fillRect(0, 0, w, h);
+  return g;
+}
+function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function text(g, s, x, y, { size = 16, weight = 500, color, align = 'left', base = 'alphabetic', mono = false } = {}) {
+  g.font = `${weight} ${size}px ${mono ? MONO : FONT}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = base; g.fillText(s, x, y);
+}
+function arrow(g, x1, y1, x2, y2, color, { dash = false, head = 9, width = 1.8 } = {}) {
+  g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = width; g.lineCap = 'round';
+  if (dash) g.setLineDash([5, 6]);
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]);
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - head * Math.cos(a - .42), y2 - head * Math.sin(a - .42)); g.lineTo(x2 - head * Math.cos(a + .42), y2 - head * Math.sin(a + .42)); g.closePath(); g.fill(); g.restore();
+}
+function card(g, x, y, w, h, t, { fill, stroke, r = 16 } = {}) {
+  rr(g, x, y, w, h, r); g.fillStyle = fill || t.panel; g.fill(); g.strokeStyle = stroke || t.line; g.lineWidth = 1; g.stroke();
+}
+function hook(g, x, y, s, color, w = 3) {
+  g.save(); g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'round';
+  g.beginPath(); g.arc(x, y - s * 1.9, s * .22, 0, 7); g.stroke();             // eye
+  g.beginPath(); g.moveTo(x, y - s * 1.68); g.lineTo(x, y);                       // shank
+  g.arc(x - s * .5, y, s * .5, 0, Math.PI, false);                                  // bend
+  g.lineTo(x - s, y - s * .55); g.stroke();
+  g.beginPath(); g.moveTo(x - s, y - s * .55); g.lineTo(x - s * .78, y - s * .35); g.stroke(); // barb
+  g.restore();
+}
+function waves(g, W, y0, t, rows = 4) {
+  for (let r = 0; r < rows; r++) {
+    g.beginPath(); const y = y0 + r * 16, amp = 5 - r * .6, ph = r * 1.3;
+    for (let x = 0; x <= W; x += 6) { const yy = y + Math.sin(x / 38 + ph) * amp; x ? g.lineTo(x, yy) : g.moveTo(x, yy); }
+    g.strokeStyle = r % 2 ? t.sea2 : t.line; g.lineWidth = 1.4; g.stroke();
+  }
+}
+
+/* ---------------- 1. hero ---------------- */
+function hero(t, name) {
+  const W = 1600, H = 560, g = make(name, W, H, t);
+  // sea
+  const sea = g.createLinearGradient(0, 330, 0, H); sea.addColorStop(0, t.sea1); sea.addColorStop(1, t.sea2);
+  g.fillStyle = sea; g.fillRect(0, 340, W, H - 340);
+  waves(g, W, 336, t);
+  // rod line + hook catching a red "regression" fish
+  g.strokeStyle = t.text3; g.lineWidth = 1.5; g.beginPath(); g.moveTo(1180, 0); g.quadraticCurveTo(1200, 200, 1230, 300); g.lineTo(1230, 400); g.stroke();
+  hook(g, 1230, 450, 26, t.text, 3.2);
+  // fish (bug) on the hook
+  g.save(); g.translate(1150, 470); g.fillStyle = t.bad;
+  g.beginPath(); g.ellipse(0, 0, 58, 26, 0, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(-50, 0); g.lineTo(-88, -24); g.lineTo(-88, 24); g.closePath(); g.fill();
+  g.fillStyle = t.bg; g.beginPath(); g.arc(34, -6, 5, 0, 7); g.fill();
+  text(g, 'p=0.016', -30, 6, { size: 14, weight: 700, color: t.bg, mono: true });
+  g.restore();
+  // noise fish swimming past (grey, not caught)
+  [[880, 450, .6], [1430, 510, .5], [1000, 520, .45], [1500, 410, .55]].forEach(([x, y, s]) => {
+    g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = t.text3; g.globalAlpha = .35;
+    g.beginPath(); g.ellipse(0, 0, 50, 22, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(-44, 0); g.lineTo(-76, -20); g.lineTo(-76, 20); g.closePath(); g.fill();
+    text(g, 'noise', -22, 6, { size: 15, weight: 600, color: t.bg }); g.restore();
+  });
+  // headline
+  hook(g, 128, 150, 22, t.accent, 4);
+  text(g, 'Fisherman', 160, 160, { size: 88, weight: 750, color: t.text });
+  text(g, 'CI for LLM agents.', 100, 232, { size: 34, weight: 600, color: t.text });
+  text(g, 'Catches real regressions. Lets the noise swim by.', 100, 276, { size: 26, weight: 450, color: t.text2 });
+  [['McNemar gate', true], ['OpenTelemetry traces', false], ['pass^k sampling', false]].forEach(([s, dark], i) => {
+    g.font = `600 14px ${FONT}`; const w = g.measureText(s).width + 28; const x = 100 + [0, 156, 342][i];
+    rr(g, x, 300, w, 30, 15); g.fillStyle = dark ? t.accent : t.panel2; g.fill();
+    text(g, s, x + w / 2, 316, { size: 14, weight: 600, color: dark ? '#fff' : t.text2, align: 'center', base: 'middle' });
+  });
+  // mini terminal
+  card(g, 100, 380, 640, 140, t, { fill: t.text === '#1d1a17' ? '#1d1a17' : '#0a0e11', stroke: 'transparent', r: 14 });
+  ['#ff6159', '#ffbd2e', '#28c941'].forEach((c, i) => { g.beginPath(); g.arc(122 + i * 18, 400, 5, 0, 7); g.fillStyle = c; g.fill(); });
+  text(g, '$ fisherman compare baseline candidate', 122, 438, { size: 15, color: '#d8d3cc', mono: true });
+  text(g, 'McNemar: 7 regression flips vs 0, p=0.0156', 122, 466, { size: 15, color: '#d8d3cc', mono: true });
+  text(g, 'verdict: SIGNIFICANT REGRESSION — gate would BLOCK', 122, 494, { size: 15, weight: 700, color: '#ff8a7a', mono: true });
+}
+
+/* ---------------- 2. gate pipeline ---------------- */
+function pipeline(t, name) {
+  const W = 1600, H = 520, g = make(name, W, H, t);
+  text(g, 'How the gate decides', 64, 76, { size: 30, weight: 700, color: t.text });
+  text(g, 'Any agent change goes through the same four steps on every pull request.', 64, 108, { size: 16, color: t.text2 });
+  const cols = [
+    ['01', 'Any change', ['prompt', 'model version', 'tool schema', 'agent loop']],
+    ['02', 'Replay the suite', ['baseline = target branch', 'candidate = your PR', 'pass^k samples per case']],
+    ['03', 'Statistics', ['McNemar exact test → gate', 'paired bootstrap CI → effect', 'α = 0.05']],
+  ];
+  const w = 330, y = 160, h = 280;
+  cols.forEach(([n, title, items], i) => {
+    const x = 64 + i * (w + 40);
+    card(g, x, y, w, h, t, { r: 20 });
+    text(g, n, x + 24, y + 42, { size: 13, weight: 700, color: t.accent, mono: true });
+    text(g, title, x + 24, y + 84, { size: 26, weight: 700, color: t.text });
+    items.forEach((s, k) => {
+      g.beginPath(); g.arc(x + 30, y + 128 + k * 34, 3.5, 0, 7); g.fillStyle = t.text3; g.fill();
+      text(g, s, x + 44, y + 133 + k * 34, { size: 15, color: t.text2, mono: k === 0 && i === 2 ? false : false });
+    });
+    arrow(g, x + w + 6, y + h / 2, x + w + 34, y + h / 2, t.text3, { head: 8 });
+  });
+  // verdict fork
+  const vx = 64 + 3 * (w + 40);
+  card(g, vx, y, 380, 128, t, { fill: t.okSoft, stroke: 'transparent', r: 20 });
+  text(g, 'exit 0', vx + 24, y + 40, { size: 14, weight: 700, color: t.ok, mono: true });
+  text(g, '✓  Merge', vx + 24, y + 82, { size: 28, weight: 700, color: t.ok });
+  text(g, 'no significant regression — it’s noise', vx + 24, y + 108, { size: 14, color: t.text2 });
+  card(g, vx, y + 152, 380, 128, t, { fill: t.badSoft, stroke: 'transparent', r: 20 });
+  text(g, 'exit 2', vx + 24, y + 192, { size: 14, weight: 700, color: t.bad, mono: true });
+  text(g, '✕  Block', vx + 24, y + 234, { size: 28, weight: 700, color: t.bad });
+  text(g, 'significant regression — merge stops', vx + 24, y + 260, { size: 14, color: t.text2 });
+}
+
+/* ---------------- 3. architecture ---------------- */
+function architecture(t, name) {
+  const W = 1600, H = 700, g = make(name, W, H, t);
+  text(g, 'What’s inside', 64, 76, { size: 30, weight: 700, color: t.text });
+  text(g, 'Small, single-purpose modules in src/fisherman/. Everything runs offline unless you plug in a real model.', 64, 108, { size: 16, color: t.text2 });
+  const layer = (y, label, mods, tint) => {
+    card(g, 64, y, W - 128, 110, t, { fill: tint, stroke: 'transparent', r: 22 });
+    text(g, label, 92, y + 34, { size: 13, weight: 700, color: t.text3, mono: true });
+    const mw = (W - 128 - 56 - (mods.length - 1) * 14) / mods.length;
+    mods.forEach(([m, d], i) => {
+      const x = 92 + i * (mw + 14);
+      card(g, x, y + 46, mw, 50, t, { r: 12 });
+      text(g, m, x + 16, y + 68, { size: 15, weight: 650, color: t.text, mono: true });
+      text(g, d, x + 16, y + 87, { size: 12.5, color: t.text2 });
+    });
+  };
+  layer(140, 'INPUT', [['cases.yaml', 'single-turn cases'], ['scenarios.yaml', 'personas, hidden goals'], ['golden.yaml', 'human-labelled judge set'], ['your agent', 'any callable']], t.panel2);
+  layer(270, 'RUN', [['runner', 'samples, concurrency'], ['simulation', 'multi-turn users'], ['retry', '429 / 5xx backoff'], ['tracing', 'OTel spans, cost']], t.panel2);
+  layer(400, 'EVALUATE', [['assertions', 'rules & budgets'], ['judge', 'LLM-as-judge'], ['calibration', 'κ, FPR, FNR'], ['storage', 'SQLite']], t.panel2);
+  layer(530, 'DECIDE & SHOW', [['compare', 'McNemar + bootstrap'], ['diff', 'trajectory diff'], ['distill', 'traces → new cases'], ['web', 'read-only dashboard']], t.accentSoft);
+  [250, 380, 510].forEach((y) => arrow(g, W / 2, y, W / 2, y + 20, t.text3, { head: 7 }));
+}
+
+/* ---------------- 4. McNemar explainer ---------------- */
+function mcnemar(t, name) {
+  const W = 1600, H = 520, g = make(name, W, H, t);
+  text(g, 'Why McNemar, not “pass rate went down”', 64, 76, { size: 30, weight: 700, color: t.text });
+  text(g, 'Only the cases that flipped carry signal. Cases that pass or fail on both sides are ignored.', 64, 108, { size: 16, color: t.text2 });
+  const x0 = 220, y0 = 190, c = 170;
+  text(g, 'candidate', x0 + c, y0 - 34, { size: 14, weight: 700, color: t.text3, align: 'center', mono: true });
+  text(g, 'pass', x0 + c / 2, y0 - 10, { size: 14, color: t.text2, align: 'center' });
+  text(g, 'fail', x0 + c * 1.5, y0 - 10, { size: 14, color: t.text2, align: 'center' });
+  g.save(); g.translate(x0 - 70, y0 + c); g.rotate(-Math.PI / 2); text(g, 'baseline', 0, 0, { size: 14, weight: 700, color: t.text3, align: 'center', mono: true }); g.restore();
+  text(g, 'pass', x0 - 14, y0 + c / 2 + 5, { size: 14, color: t.text2, align: 'right' });
+  text(g, 'fail', x0 - 14, y0 + c * 1.5 + 5, { size: 14, color: t.text2, align: 'right' });
+  const cells = [[0, 0, '3', 'both pass', t.panel], [1, 0, '7', 'regressions', t.badSoft], [0, 1, '0', 'improvements', t.okSoft], [1, 1, '0', 'both fail', t.panel]];
+  cells.forEach(([cx, cy, n, l, f]) => {
+    card(g, x0 + cx * c + 4, y0 + cy * c + 4, c - 8, c - 8, t, { fill: f, r: 18 });
+    const col = f === t.badSoft ? t.bad : f === t.okSoft ? t.ok : t.text3;
+    text(g, n, x0 + cx * c + c / 2, y0 + cy * c + c / 2 + 8, { size: 52, weight: 750, color: col, align: 'center' });
+    text(g, l, x0 + cx * c + c / 2, y0 + cy * c + c / 2 + 40, { size: 14, color: t.text2, align: 'center' });
+  });
+  // explanation
+  const ex = 820;
+  text(g, 'The test only looks at the two shaded cells.', ex, 220, { size: 20, weight: 650, color: t.text });
+  ['7 cases got worse, 0 got better.', 'If the change did nothing, flips would split ~50/50.', '7–0 by chance has p = 0.0156  <  α = 0.05.'].forEach((s, i) => text(g, s, ex, 262 + i * 32, { size: 17, color: t.text2 }));
+  card(g, ex, 380, 640, 70, t, { fill: t.badSoft, stroke: 'transparent', r: 16 });
+  text(g, 'verdict: SIGNIFICANT REGRESSION → exit 2', ex + 24, 422, { size: 18, weight: 700, color: t.bad, mono: true });
+  text(g, 'Numbers from the bundled demo: toy_agent vs toy_agent_regressed.', ex, 488, { size: 13, color: t.text3 });
+}
+
+const all = { hero, pipeline, architecture, mcnemar };
+for (const [n, fn] of Object.entries(all)) for (const th of ['light', 'dark']) fn(THEMES[th], `${n}-${th}`);
+window.__ready = true;
+</script>
+</body>
+</html>
