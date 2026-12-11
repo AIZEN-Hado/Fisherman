@@ -9,31 +9,30 @@
 <meta property="og:title" content="fisherman — CI for LLM agents">
 <meta property="og:description" content="Statistical regression gate for LLM agents. McNemar + paired bootstrap decide whether a change is a real regression or noise.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23415c12'/%3E%3Cpath d='M8 20.5 13.5 11l5.5 9.5' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 11v9.5' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23314ba2'/%3E%3Cpath d='M8 20.5 13.5 11l5.5 9.5' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 11v9.5' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   @font-face {
     font-family: Geist; src: url('/static/geist-latin.woff2') format('woff2');
     font-style: normal; font-weight: 400 800; font-display: swap;
   }
   /* ---- tokens ------------------------------------------------------------
-     A chartreuse accent marks controls. In the dashboard, when
-     something is green or red on this page it always means pass or fail. */
+     Cobalt marks navigation. Pass and fail colors identify evaluation outcomes. */
   :root {
-    --bg:      #f4f6f2;   /* pale neutral with a green undertone */
-    --surface: #fcfdfa;
-    --raised:  #f0f3ec;
-    --ink:     #161b15;
-    --ink-dim: #4e584b;
-    --ink-mute:#586453;
-    --line:    #dee3d9;
-    --line-str:#c9d1c3;
-    --accent:  #415c12;
-    --accent-s:#e1e9ce;
+    --bg:      #f5f4f0;   /* paper */
+    --surface: #fdfcf8;
+    --raised:  #eeedf4;
+    --ink:     #181b2b;
+    --ink-dim: #494e62;
+    --ink-mute:#525970;
+    --line:    #dcdde7;
+    --line-str:#c4c7d8;
+    --accent:  #314ba2;
+    --accent-s:#e7ebfb;
     --pass:    #3d7a4e;
     --pass-s:  #e4eee4;
     --fail:    #a9443a;
     --fail-s:  #f6e3df;
-    --shadow:  18 16 12;  /* rgb triplet: shadows carry the warm hue */
+    --shadow:  24 28 55;
     --z-skip: 100;
 
     --sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
@@ -43,16 +42,16 @@
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg:      #0d110e;
-      --surface: #141a15;
-      --raised:  #191f19;
-      --ink:     #edf1e8;
-      --ink-dim: #b6c0b0;
-      --ink-mute:#9aa795;
-      --line:    #293328;
-      --line-str:#3b4838;
-      --accent:  #daee9c;
-      --accent-s:#2a3520;
+      --bg:      #111320;
+      --surface: #191c2d;
+      --raised:  #21253a;
+      --ink:     #eff1fa;
+      --ink-dim: #c0c6df;
+      --ink-mute:#a6aec9;
+      --line:    #30354f;
+      --line-str:#424b6e;
+      --accent:  #b0beff;
+      --accent-s:#273154;
       --pass:    #6cb782;
       --pass-s:  #18271c;
       --fail:    #e2857a;
@@ -61,22 +60,22 @@
     }
   }
   :root[data-theme="dark"] {
-    --bg: #0d110e; --surface: #141a15; --raised: #191f19;
-    --ink: #edf1e8; --ink-dim: #b6c0b0; --ink-mute: #9aa795;
-    --line: #293328; --line-str: #3b4838;
-    --accent: #daee9c; --accent-s: #2a3520;
+    --bg: #111320; --surface: #191c2d; --raised: #21253a;
+    --ink: #eff1fa; --ink-dim: #c0c6df; --ink-mute: #a6aec9;
+    --line: #30354f; --line-str: #424b6e;
+    --accent: #b0beff; --accent-s: #273154;
     --pass: #6cb782; --pass-s: #18271c;
     --fail: #e2857a; --fail-s: #2c1a19;
     --shadow: 0 0 0;
   }
   :root[data-theme="light"] {
-    --bg: #f4f6f2; --surface: #fcfdfa; --raised: #f0f3ec;
-    --ink: #161b15; --ink-dim: #4e584b; --ink-mute: #586453;
-    --line: #dee3d9; --line-str: #c9d1c3;
-    --accent: #415c12; --accent-s: #e1e9ce;
+    --bg: #f5f4f0; --surface: #fdfcf8; --raised: #eeedf4;
+    --ink: #181b2b; --ink-dim: #494e62; --ink-mute: #525970;
+    --line: #dcdde7; --line-str: #c4c7d8;
+    --accent: #314ba2; --accent-s: #e7ebfb;
     --pass: #3d7a4e; --pass-s: #e4eee4;
     --fail: #a9443a; --fail-s: #f6e3df;
-    --shadow: 18 16 12;
+    --shadow: 24 28 55;
   }
 
   *, *::before, *::after { box-sizing: border-box; }

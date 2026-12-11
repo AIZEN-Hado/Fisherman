@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Fisherman — Catch agent regressions before they ship{% endblock %}
+{% block title %}Fisherman — Regression testing for tool-using agents{% endblock %}
 {% block page_attributes %} data-view="landing"{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="/static/landing.css">
@@ -8,41 +8,48 @@
 {% block body %}
 
 <section class="hero" aria-labelledby="hero-title">
-  <div class="hero-visual" aria-hidden="true">
-    <canvas id="signal-field"></canvas>
-  </div>
   <div class="hero-copy">
-    <p class="hero-kicker"><span aria-hidden="true"></span> Open-source agent evaluation</p>
-    <h1 id="hero-title">Catch agent<br class="hero-break"> regressions<span>.</span></h1>
-    <p>Replay the same tasks across agent revisions, see which tool calls changed, and catch failures before you merge.</p>
+    <h1 id="hero-title">A refund that <span>never happened.</span></h1>
+    <p>The tool reported success. The ledger was empty. Fisherman replays agent runs and checks the final state before you merge.</p>
     <div class="hero-actions">
       {% if latest %}
-      <a class="primary-action" href="/compare?a={{ latest.run_a | urlencode }}&amp;b={{ latest.run_b | urlencode }}">Explore live demo <span aria-hidden="true">↗</span></a>
+      <a class="primary-action" href="/compare?a={{ latest.run_a | urlencode }}&amp;b={{ latest.run_b | urlencode }}">Open gate report <span aria-hidden="true">↗</span></a>
       {% elif runs %}
-      <a class="primary-action" href="/runs">Explore run history <span aria-hidden="true">↗</span></a>
+      <a class="primary-action" href="/runs">Open run history <span aria-hidden="true">↗</span></a>
       {% else %}
       <a class="primary-action" href="#benchmark">See the benchmark <span aria-hidden="true">↓</span></a>
       {% endif %}
-      <a class="hero-source" href="https://github.com/AIZEN-Hado/Fisherman">GitHub <span aria-hidden="true">↗</span></a>
+      <a class="hero-source" href="https://github.com/AIZEN-Hado/Fisherman">Source on GitHub <span aria-hidden="true">↗</span></a>
     </div>
   </div>
-  <button class="motion-control" type="button" hidden>Pause motion</button>
+  <figure class="trace-board">
+    <figcaption>
+      <span>Recorded refund trace</span>
+      <code>refund_before_deadline</code>
+    </figcaption>
+    <div class="trace-stage">
+      <canvas id="signal-field" aria-hidden="true"></canvas>
+      <ol class="trace-events" aria-label="Trace event order">
+        <li><code>lookup_order</code><span>Order found</span></li>
+        <li><code>issue_refund</code><span>Receipt issued</span></li>
+        <li class="trace-failure"><code>refund_ledger</code><span>Empty</span></li>
+      </ol>
+    </div>
+    <div class="trace-board-footer">
+      <span>Expected 1 entry · observed 0</span>
+      <button class="motion-control" type="button" hidden>Pause motion</button>
+    </div>
+  </figure>
 </section>
-
-<dl class="benchmark-strip" aria-label="Published retail benchmark">
-  <div><dd>36</dd><dt>Stateful retail tasks</dt></div>
-  <div><dd>432</dd><dt>Local Qwen trials</dt></div>
-  <div><dd>0.00098</dd><dt>Regression p-value</dt></div>
-</dl>
 
 <section id="benchmark" class="benchmark-content" aria-labelledby="benchmark-title">
   <div class="benchmark-copy">
-    <h2 id="benchmark-title">The refund that never happened.</h2>
-    <p>The agent told the customer a refund had been issued. The ledger stayed empty. Fisherman caught the failure by checking the final state and surfaced the tool call in the trace.</p>
-    <a class="text-action" href="https://github.com/AIZEN-Hado/Fisherman/tree/main/benchmarks/retail">Read the benchmark <span aria-hidden="true">↗</span></a>
+    <h2 id="benchmark-title">What the benchmark found</h2>
+    <p>Across 36 retail tasks and 432 Qwen trials, the broken refund tool lowered the pass rate by 32.4 percentage points. The gate blocked the change (p = 0.00098).</p>
+    <a class="text-action" href="https://github.com/AIZEN-Hado/Fisherman/tree/main/benchmarks/retail">Methods and raw results <span aria-hidden="true">↗</span></a>
   </div>
-  <div class="result-plot" aria-label="Published retail benchmark comparison">
-    <div class="plot-label"><span>Successful trials</span><span>108 per condition</span></div>
+  <div class="result-plot" aria-label="Successful trials out of 108 per condition">
+    <div class="plot-label">Successful trials</div>
     <div class="plot-row">
       <div><span>Baseline</span><strong>53 <span>/ 108</span></strong></div>
       <div class="plot-track" aria-hidden="true"><i style="--share: 49.07%"></i></div>
@@ -51,7 +58,6 @@
       <div><span>Broken refund tool</span><strong>18 <span>/ 108</span></strong></div>
       <div class="plot-track" aria-hidden="true"><i style="--share: 16.67%"></i></div>
     </div>
-    <div class="plot-verdict"><strong>Gate blocked the change</strong><span>−32.4 pp</span></div>
   </div>
 </section>
 
