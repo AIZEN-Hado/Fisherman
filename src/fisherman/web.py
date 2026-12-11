@@ -245,6 +245,7 @@ def trace(request: Request, trace_id: str) -> HTMLResponse:
             trace_id=trace_id,
             spans=rows,
             total_ms=total / 1e6,
+            result=storage.get_trace_result(trace_id),
         )
     finally:
         storage.close()

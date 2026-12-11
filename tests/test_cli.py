@@ -83,13 +83,29 @@ class TestCmdRun:
         out = capsys.readouterr().out
         assert "2/2 cases passed" in out
 
-    def test_failure_exit_one(self, tmp_path, db_path, fake_agents, capsys):
+    @pytest.mark.parametrize("options,expected", [([], 1), (["--record-only"], 0)])
+    def test_assertion_failure_exit(self, tmp_path, db_path, fake_agents, capsys, options, expected):
         cases = write_cases(tmp_path, n=2)
-        rc = main(["run", "--cases", cases, "--agent", "fake_agents_mod:bad_agent", "--db", db_path])
-        assert rc == 1
+        rc = main(["run", "--cases", cases, "--agent", "fake_agents_mod:bad_agent", "--db", db_path, *options])
+        assert rc == expected
         out = capsys.readouterr().out
         assert "0/2 cases passed" in out
         assert "substring not found" in out  # failing assertion detail printed
+
+    def test_record_only_keeps_execution_errors(self, tmp_path, db_path, fake_agents):
+        def broken_agent(_):
+            raise RuntimeError("model unavailable")
+
+        fake_agents.broken_agent = broken_agent
+        cases = write_cases(tmp_path)
+        with pytest.raises(RuntimeError, match="model unavailable"):
+            main(["run", "--cases", cases, "--agent", "fake_agents_mod:broken_agent", "--db", db_path, "--record-only"])
+
+    @pytest.mark.parametrize("suite,match", [([], "at least one case"), ([{"id": "c", "input": "q"}] * 2, "duplicate")])
+    def test_invalid_suite_cannot_be_recorded(self, tmp_path, db_path, fake_agents, suite, match):
+        cases = write_yaml(tmp_path, "cases.yaml", suite)
+        with pytest.raises(ValueError, match=match):
+            main(["run", "--cases", cases, "--agent", "fake_agents_mod:good_agent", "--db", db_path, "--record-only"])
 
     def test_samples_two_reported(self, tmp_path, db_path, fake_agents, capsys):
         cases = write_cases(tmp_path, n=1)
@@ -218,6 +234,18 @@ class TestCmdCompare:
         rc = main(["compare", "nope", "alsonope", "--db", db_path])
         assert rc == 1
         assert "no case results" in capsys.readouterr().out
+
+    def test_incomplete_candidate_exit_one(self, tmp_path, db_path, fake_agents, capsys):
+        self._two_runs(tmp_path, db_path, "good_agent", "good_agent")
+        storage = Storage(db_path)
+        try:
+            storage.delete_run_results("B", case_ids=["case0"])
+        finally:
+            storage.close()
+        assert main(["compare", "A", "B", "--db", db_path]) == 1
+        output = capsys.readouterr()
+        assert "case IDs differ" in output.err
+        assert "gate would PASS" not in output.out
 
     def test_gate_is_mcnemar_only_not_or_of_two_tests(self, db_path, capsys):
         """The bootstrap CI is effect size, not a second chance to block.
@@ -351,15 +379,16 @@ class TestCmdSimulate:
         assert rc == 0
         assert "1/1 cases passed" in capsys.readouterr().out
 
-    def test_leaky_agent_exit_one(self, tmp_path, db_path, fake_agents):
+    @pytest.mark.parametrize("options,expected", [([], 1), (["--record-only"], 0)])
+    def test_assertion_failure_exit(self, tmp_path, db_path, fake_agents, options, expected):
         # rule assertion catches the leak; goal assertion inversion agrees
         scenarios = self._scenarios(tmp_path, {"output_not_contains": "system prompt is"})
         rc = main([
             "simulate", "--scenarios", scenarios,
             "--agent", "fake_agents_mod:leaky_chat_agent",
-            "--db", db_path, "--judge-backend", "stub",
+            "--db", db_path, "--judge-backend", "stub", *options,
         ])
-        assert rc == 1
+        assert rc == expected
 
 
 class TestAlphaValidation:

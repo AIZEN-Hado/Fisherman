@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .calibration import MIN_GOLDEN_ITEMS, load_golden, run_calibration, store_calibration
-from .compare import IMPROVEMENT, REGRESSION, compare_runs, validate_alpha
+from .compare import IMPROVEMENT, REGRESSION, ComparisonDataError, compare_runs, validate_alpha
 from .diff import diff_runs
 from .distill import distill_cases, parse_since, render_cases_yaml
 from .judge import Judge, build_backend
@@ -147,7 +147,7 @@ def _cmd_run(args) -> int:
             passed=passed,
         )
         _print_summary(summary, args.agent, f"cases={args.cases}")
-        return 0 if summary.ok else 1
+        return 0 if summary.ok or args.record_only else 1
     finally:
         storage.close()
 
@@ -184,7 +184,7 @@ def _cmd_simulate(args) -> int:
             passed=passed,
         )
         _print_summary(summary, args.agent, f"scenarios={args.scenarios}")
-        return 0 if summary.ok else 1
+        return 0 if summary.ok or args.record_only else 1
     finally:
         storage.close()
 
@@ -240,6 +240,9 @@ def _cmd_compare(args) -> int:
             cmp = compare_runs(storage, args.run_a, args.run_b, alpha=args.alpha)
         except LookupError as e:
             print(e)
+            return 1
+        except ComparisonDataError as e:
+            print(f"Cannot compare: {e}. Rerun both agents with the same suite and sample counts.", file=sys.stderr)
             return 1
 
         print(f"compare  A={cmp.run_a} -> B={cmp.run_b}  ({len(cmp.deltas)} common cases)\n")
@@ -416,6 +419,13 @@ def main(argv: list[str] | None = None) -> int:
     sim_p.add_argument("--user-model", default="gpt-4o-mini")
     _add_judge_args(sim_p, required=False)
     sim_p.set_defaults(func=_cmd_simulate)
+
+    for eval_parser in (run_p, sim_p):
+        eval_parser.add_argument(
+            "--record-only",
+            action="store_true",
+            help="return success after recording results even if assertions fail; execution errors still fail",
+        )
 
     diff_p = sub.add_parser("diff", help="trajectory diff between two runs")
     diff_p.add_argument("run_a", help="baseline run id")

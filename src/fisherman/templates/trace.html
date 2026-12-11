@@ -15,7 +15,18 @@
   </div>
 </div>
 
-<div class="panel scroll"><table>
+{% if result %}
+<div class="trace-result">
+  <h2 class="{{ 'pass' if result.passed else 'fail' }}">{{ 'Sample passed' if result.passed else 'Sample failed' }}</h2>
+  <div class="note"><code>{{ result.case_id }}</code> in <a href="/runs/{{ result.run_id | urlencode }}">{{ result.run_id }}</a></div>
+  {% for assertion in result.assertions if not assertion.passed %}
+  <div class="failrow"><code>{{ assertion.name }}</code> · {{ assertion.detail }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="panel scroll"><table class="trace-table">
+  <colgroup><col style="width:30%"><col style="width:46%"><col style="width:12%"><col style="width:12%"></colgroup>
   <thead><tr>
     <th scope="col">Span</th>
     <th scope="col">Timeline</th>

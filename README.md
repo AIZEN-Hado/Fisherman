@@ -1,26 +1,50 @@
 # Fisherman
 
 [![tests](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml/badge.svg)](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/fisherman)](https://pypi.org/project/fisherman/)
-[![Python](https://img.shields.io/pypi/pyversions/fisherman)](https://pypi.org/project/fisherman/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**CI for LLM agents** — change the prompt, swap the model, edit a tool,
-refactor the loop: replay the eval suite and let statistics decide whether
-anything got worse, or whether it's just noise.
+**Regression testing for tool-using LLM agents.** Fisherman compares repeated
+runs before and after an agent change and links failures to tool traces.
 
 English | [中文](README.zh-CN.md)
 
----
+## Retail agent benchmark
+
+A refund tool returned a success receipt without writing to the ledger.
+Fisherman caught the regression even though the agent told the customer the
+refund had been issued. The experiment used Qwen2.5-1.5B-Instruct on CPU for
+**36 stateful cases, three trials per case, and four conditions**.
+
+| Condition | Trials passed | Cases passing all 3 trials | Gate vs. baseline |
+| --- | ---: | ---: | --- |
+| Baseline | 53/108 | 13/36 | Reference |
+| Unchanged rerun | 53/108 | 16/36 | No significant change, p = 0.25 |
+| Broken refund tool | 18/108 | 2/36 | **Blocked, p = 0.00098** |
+| Prompt revision | 53/108 | 17/36 | No significant change, p = 0.289 |
+
+The broken tool reduced trial success by **32.4 percentage points** (95%
+paired bootstrap interval −48.1 to −18.5 pp). The prompt revision used 7.3%
+fewer input tokens and shifted which tasks passed, with the same total trial
+success. [Methodology and reproduction](benchmarks/retail/README.md) ·
+[Metrics](benchmarks/retail/results/summary.json) · [Raw trials](benchmarks/retail/results/trials.jsonl)
+
+From an installed checkout, reproduce the missing refund offline:
+
+```bash
+python -m benchmarks.retail --out retail-demo
+```
+
+![Failed ledger assertion and tool trace showing an issued refund with an empty ledger](docs/retail-trace.png)
+
+The offline dashboard shows the tool's success receipt and the empty ledger
+in the same trace. [Recorded Qwen failure](benchmarks/retail/results/failure.json) ·
+[GitHub Actions check](.github/workflows/tests.yml)
 
 ## Why
 
-Agents break silently, and not just when you touch the prompt — swapping a
-model version, editing a tool schema, or refactoring the agent loop can shift
-behavior just as much. Unit tests don't help: agent behavior is probabilistic,
-multi-turn, and tool-driven. `fisherman` turns "did this change make things
-worse?" into a CI gate with a yes/no answer backed by statistical tests —
-whatever layer the change came from.
+Changing a prompt, model version, or tool schema can shift agent behavior.
+Fisherman replays the same tasks against both revisions to measure that
+change and exposes the individual failures behind the verdict.
 
 ```
 any agent change → run eval suite (baseline vs candidate) → McNemar + bootstrap → merge or block
@@ -49,9 +73,9 @@ any agent change → run eval suite (baseline vs candidate) → McNemar + bootst
 - **Parallel + rate-limit tolerant** — `--concurrency N` with exponential
   backoff on 429/5xx, so a rate-limited model plan slows the run instead of
   failing it.
-- **GitHub Actions ready** — the included workflow runs the target branch as
-  baseline and the PR as candidate, then blocks the merge on significant
-  regression (exit code 2).
+- **GitHub Actions** — the included workflow runs the target branch as
+  baseline and the PR as candidate. The job fails on a significant regression
+  or an evaluation error. Make `regression-gate` a required check to block merges.
 
 ## What the gate looks like
 
@@ -85,21 +109,32 @@ Full reference: **[docs/USAGE.md](docs/USAGE.md)** · Security: **[docs/SECURITY
 
 ```bash
 # Install once, use `fisherman` in any project — no PyPI release needed.
-pipx install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+pipx install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 # or, with uv:
-uv tool install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+uv tool install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 
 # or into the current environment
-pip install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 
 # or from a clone
 pip install -e ".[web]"         # add [llm] for real-model judge/agents
 
-# run the static regression suite (offline, deterministic toy agent)
-# (`fisherman` and `python -m fisherman.cli` are interchangeable)
+# From the repo root, try the offline demo. The candidate fails on purpose.
 fisherman run --cases examples/cases.yaml \
-    --agent examples.toy_agent:agent --judge-backend stub --samples 2
+    --agent examples.toy_agent:agent --judge-backend stub --samples 2 \
+    --run-id baseline --db fisherman-demo.db
+fisherman run --cases examples/cases.yaml \
+    --agent examples.toy_agent_regressed:agent --judge-backend stub --samples 2 \
+    --run-id candidate --db fisherman-demo.db --record-only
+fisherman diff baseline candidate --db fisherman-demo.db
+fisherman compare baseline candidate --db fisherman-demo.db  # expected exit 2
+```
 
+The distribution is `fisherman-agent-eval`. The command and Python import are both `fisherman`.
+
+Other offline examples from the repo root:
+
+```bash
 # multi-turn simulation against scripted personas (incl. a prompt-leak attack)
 fisherman simulate --scenarios examples/scenarios.yaml \
     --agent examples.toy_chat_agent:agent --judge-backend stub --samples 2
@@ -107,10 +142,6 @@ fisherman simulate --scenarios examples/scenarios.yaml \
 # coding-agent cases (workspace-state assertions on a repo fixture)
 python -m fisherman.cli run --cases examples/cases_coding.yaml \
     --agent examples.coding_agent:agent
-
-# the gate: statistically compare two runs
-python -m fisherman.cli compare baseline candidate    # exit 2 = significant regression
-python -m fisherman.cli diff baseline candidate       # trajectory diff
 
 # case supply: distill new cases from recorded traces (tool_called derived
 # from the observed tool-call sequence)
@@ -182,11 +213,13 @@ unpriced model as free would make the assertion a no-op.
 
 ## How the CI gate works
 
-`.github/workflows/fisherman.yml`: on every PR, a worktree of the target
-branch runs as `baseline`, your PR runs as `candidate`, both share run ids in
-one SQLite DB. `diff` always prints a trajectory report; `compare` exits 2 on
-significant regression and blocks the merge. The examples run fully offline
-(stub judge), so CI needs no secrets.
+On every PR, [the example workflow](.github/workflows/fisherman.yml) runs both
+agent revisions with the same suite and fixtures from the target branch. It
+uses `--record-only` to save failed assertions as results while letting
+execution errors fail the job. `compare` requires matching case IDs and
+per-case sample counts. It exits `1` for incomplete or incompatible results
+and `2` for a significant regression. The offline examples use the stub judge
+and need no secrets.
 
 ## Layout
 
@@ -195,6 +228,7 @@ src/fisherman/   tracing · storage · assertions · judge · retry · calibrati
                   stats · compare · simulation · diff · distill · runner · cli
                   web + templates/   (read-only dashboard, [web] extra)
 examples/         toy + real (Kimi K3) agents, cases, scenarios, golden set
+benchmarks/retail/ stateful tasks, Qwen experiment, and measured results
 tests/            offline pytest suite, no network and no API keys
 ```
 

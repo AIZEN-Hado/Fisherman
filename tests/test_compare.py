@@ -8,6 +8,7 @@ from fisherman.compare import (
     IMPROVEMENT,
     NO_CHANGE,
     REGRESSION,
+    ComparisonDataError,
     compare_runs,
     min_flips_to_block,
     per_case_pass_rate,
@@ -16,12 +17,12 @@ from fisherman.compare import (
 from fisherman.storage import Storage
 
 
-def _seed(path, run_id, rates):
-    """rates: {case_id: n_passing_of_2_samples}"""
+def _seed(path, run_id, rates, samples=2):
+    """rates: {case_id: number of passing samples}"""
     storage = Storage(path)
     try:
         for case_id, n_pass in rates.items():
-            for sample_idx in range(2):
+            for sample_idx in range(samples):
                 storage.record_case_result(
                     run_id=run_id, case_id=case_id, passed=sample_idx < n_pass,
                     output="o", assertions=[], trace_id="t",
@@ -74,6 +75,20 @@ class TestCompareRuns:
         assert cmp.verdict == IMPROVEMENT
         assert cmp.blocks is False
         assert cmp.exit_code == 0
+
+    def test_verdict_follows_mcnemar_flips_when_mean_moves_in_opposite_direction(self, db):
+        fully_passing = {f"c{i}": 10 for i in range(6)}
+        degraded = dict.fromkeys(fully_passing, 9)
+        _seed(db, "A", {**fully_passing, "partial": 0}, samples=10)
+        _seed(db, "B", {**degraded, "partial": 9}, samples=10)
+        storage = Storage(db)
+        try:
+            cmp = compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+        assert cmp.mean_diff > 0
+        assert cmp.regression_flips == 6
+        assert cmp.verdict == REGRESSION
 
     def test_identical_runs_are_no_change(self, db):
         cases = {f"c{i}": 2 for i in range(8)}
@@ -140,15 +155,36 @@ class TestCompareRuns:
         finally:
             storage.close()
 
-    def test_only_common_cases_are_compared(self, db):
+    def test_partially_overlapping_suites_raise_comparison_data_error(self, db):
         _seed(db, "A", {"shared": 2, "a_only": 2})
         _seed(db, "B", {"shared": 0, "b_only": 0})
         storage = Storage(db)
         try:
-            cmp = compare_runs(storage, "A", "B")
+            with pytest.raises(ComparisonDataError, match="only in A: a_only; only in B: b_only"):
+                compare_runs(storage, "A", "B")
         finally:
             storage.close()
-        assert [d.case_id for d in cmp.deltas] == ["shared"]
+
+    def test_unequal_sample_counts_raise_comparison_data_error(self, db):
+        _seed(db, "A", {"shared": 2})
+        _seed(db, "B", {"shared": 1}, samples=1)
+        storage = Storage(db)
+        try:
+            with pytest.raises(ComparisonDataError, match=r"sample counts differ.*shared \(2 vs 1\)"):
+                compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
+
+    def test_duplicate_sample_indices_raise_comparison_data_error(self, db):
+        _seed(db, "A", {"shared": 2})
+        _seed(db, "B", {"shared": 2})
+        _seed(db, "B", {"shared": 2})
+        storage = Storage(db)
+        try:
+            with pytest.raises(ComparisonDataError, match="run B has missing or duplicate sample indices"):
+                compare_runs(storage, "A", "B")
+        finally:
+            storage.close()
 
 
 class TestValidateAlpha:

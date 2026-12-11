@@ -80,7 +80,9 @@ Skip this and the content assertions still work.
 
 ## 2. Your eval suite
 
-`cases.yaml` is a list. Each case is an input plus the assertions that must hold.
+`cases.yaml` is a non-empty list. Each case has a unique ID, an input and the
+assertions that must hold. Use distinct IDs across files if you record them
+under one run ID.
 
 ```yaml
 - id: refund_window
@@ -153,9 +155,16 @@ McNemar: 6 regression flips vs 0 improvement flips, p=0.0312  (gate)
 verdict: SIGNIFICANT REGRESSION (alpha=0.05) — gate would BLOCK
 ```
 
-Two commands because they answer different questions. `run` (exit 1) is fast
-feedback while you work. `compare` (exit 2) is the merge gate, and it
-deliberately demands evidence so a flaky model can't block you on noise.
+`run` and `simulate` exit `1` when assertions fail. For CI that uses `compare`
+as its gate, pass `--record-only` so completed evaluations exit `0` even if
+assertions fail. Errors during setup or evaluation still fail the command.
+
+Use the same suite and sample settings for both revisions. `compare` exits
+`1` if either run is missing, the case IDs differ, or a case has unequal
+sample counts, duplicate indices, or gaps. A significant regression exits
+`2`. For a valid comparison with no significant regression the exit code is `0`.
+The direction of a significant result follows the balance of cases that
+switched between passing every sample and failing at least one.
 
 > ### Size your suite: fewer than 6 cases can never block
 >

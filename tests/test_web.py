@@ -117,6 +117,17 @@ class TestCompare:
     def test_unknown_run_is_404(self, client):
         assert client.get("/compare?a=baseline&b=nope").status_code == 404
 
+    def test_incomplete_candidate_has_no_verdict(self, client, seeded_db):
+        storage = Storage(seeded_db)
+        try:
+            storage.delete_run_results("candidate", case_ids=["c1"])
+        finally:
+            storage.close()
+        resp = client.get("/compare?a=baseline&b=candidate")
+        assert resp.status_code == 422
+        assert "case IDs differ" in resp.text
+        assert "GATE WOULD PASS" not in resp.text
+
     def test_missing_params_is_422(self, client):
         assert client.get("/compare").status_code == 422
 
@@ -143,6 +154,25 @@ class TestTrace:
 
     def test_unknown_trace_is_404(self, client):
         assert client.get("/trace/deadbeef").status_code == 404
+
+    def test_trace_links_to_evaluation_and_renders_failed_assertion(self, trace_db, monkeypatch):
+        from fisherman import web
+
+        trace_id = f"{1:032x}"
+        storage = Storage(trace_db)
+        try:
+            storage.record_case_result(
+                run_id="trial", case_id="c1", passed=False, output="Refund issued.", trace_id=trace_id,
+                duration_ms=1, cost_usd=0,
+                assertions=[{"name": "refund_ledger", "passed": False, "detail": "expected entry, observed []"}],
+            )
+        finally:
+            storage.close()
+        monkeypatch.setenv(web.DB_ENV_VAR, trace_db)
+        response = TestClient(web.app).get(f"/trace/{trace_id}")
+        assert "Sample failed" in response.text
+        assert "expected entry, observed []" in response.text
+        assert 'href="/runs/trial"' in response.text
 
 
 class TestMissingDatabase:

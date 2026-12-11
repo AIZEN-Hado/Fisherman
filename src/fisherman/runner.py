@@ -89,6 +89,16 @@ class RunSummary:
         return sum(r.pass_rate for r in self.reports) / len(self.reports)
 
 
+def _validate_suite_ids(case_ids: list[str], source: str) -> None:
+    if not case_ids:
+        raise ValueError(f"{source} must contain at least one case")
+    seen = set()
+    for case_id in map(str, case_ids):
+        if case_id in seen:
+            raise ValueError(f"duplicate case ID {case_id!r} in {source}")
+        seen.add(case_id)
+
+
 def load_cases(path: str | Path, judge=None) -> list[Case]:
     path = Path(path)
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -106,6 +116,7 @@ def load_cases(path: str | Path, judge=None) -> list[Case]:
                 env=_resolve_env(base, env, entry["id"]) if env else None,
             )
         )
+    _validate_suite_ids([case.id for case in cases], str(path))
     return cases
 
 

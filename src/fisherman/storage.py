@@ -51,8 +51,9 @@ CREATE TABLE IF NOT EXISTS calibrations (
     created_at  TEXT NOT NULL
 );
 
--- Every hot query filters on one of these two columns.
+-- Index the run and trace lookups used by the CLI and dashboard.
 CREATE INDEX IF NOT EXISTS idx_case_results_run ON case_results(run_id);
+CREATE INDEX IF NOT EXISTS idx_case_results_trace ON case_results(trace_id);
 CREATE INDEX IF NOT EXISTS idx_spans_trace ON spans(trace_id);
 """
 
@@ -255,6 +256,15 @@ class Storage:
             {**dict(r), "assertions": json.loads(r["assertions"])}
             for r in rows
         ]
+
+    def get_trace_result(self, trace_id: str) -> dict[str, Any] | None:
+        """Return the evaluation result attached to a trace, when recorded."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT run_id, case_id, passed, assertions FROM case_results"
+                " WHERE trace_id = ? ORDER BY id DESC LIMIT 1", (trace_id,),
+            ).fetchone()
+        return {**dict(row), "assertions": json.loads(row["assertions"])} if row else None
 
     def list_runs(self) -> list[dict[str, Any]]:
         with self._lock:

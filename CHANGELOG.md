@@ -4,15 +4,31 @@ All notable changes to this project are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Added a 36-case stateful retail benchmark with a local Qwen experiment and
+  an offline regression demo that exercises the CI gate.
+- Trace details now show the evaluation result and failed assertions when
+  they are available.
+
+## [0.3.0]
+
+- `compare` requires matching case IDs and valid sample indices and counts.
+  Incompatible runs are reported as an error by the CLI and dashboard.
+- The direction of a significant verdict now follows the McNemar flips.
+  The bootstrap interval still reports the change in mean sample pass rate.
+- `run` and `simulate` support `--record-only` for CI and reject empty suites
+  and duplicate case IDs. The example workflow runs both revisions against
+  the target branch's suite and stops on evaluation errors.
+- The distribution is `fisherman-agent-eval`. The Python import and CLI
+  command are `fisherman`.
+
 ## [0.2.0] — 2026-10-30
 
 ### Changed — distribution renamed
 
-- **Distribution is now `fisherman`.** `fisherman` on PyPI is an
-  unrelated project (0.1.55, 54 releases), so that name can never be published
-  to. The import package stays `fisherman` and the console script stays
-  `fisherman`, so no code, imports or docs examples change — only
-  `pip install <name>`. See `docs/PUBLISHING.md`.
+- This checkout used `fisherman` as the distribution name. Version 0.3.0
+  changes the distribution name to avoid the conflict on PyPI.
 
 ### Added — dashboard design pass
 
@@ -50,7 +66,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
-- **Web dashboard** (`pip install fisherman[web]`) — seven read-only routes
+- **Web dashboard** (`python -m pip install -e ".[web]"`) — seven read-only routes
   over a recorded eval database, including a `/compare` verdict computed by the
   same code path as the CI gate. `uvicorn fisherman.web:app`.
 - **Configurable model pricing** via `$FISHERMAN_PRICING` (see

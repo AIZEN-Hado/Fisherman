@@ -12,7 +12,7 @@ import yaml
 
 from .assertions import Assertion, AssertionResult, CaseContext, build_assertions
 from .judge import Judge
-from .runner import Case, CaseReport, RunSummary, SampleReport, _normalize_agent_result
+from .runner import Case, CaseReport, RunSummary, SampleReport, _normalize_agent_result, _validate_suite_ids
 from .storage import Storage
 from .tracing import cost_from_spans
 
@@ -149,6 +149,7 @@ def load_scenarios(path: str | Path, judge: Judge | None = None) -> list[Scenari
                 goal=goal,
             )
         )
+    _validate_suite_ids([scenario.id for scenario in scenarios], str(path))
     return scenarios
 
 

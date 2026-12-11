@@ -1,8 +1,6 @@
 # Fisherman
 
 [![tests](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml/badge.svg)](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml)
-[![PyPI](https://img.shields.io/pypi/v/fisherman)](https://pypi.org/project/fisherman/)
-[![Python](https://img.shields.io/pypi/pyversions/fisherman)](https://pypi.org/project/fisherman/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **给 LLM agent 用的 CI**——改 prompt、换模型、动工具、重构循环：任何改动
@@ -42,8 +40,8 @@ schema、重构 agent 循环代码，同样可能让行为漂移。单元测试�
   拦的是*显著*回归，不是噪声。
 - **并发 + 限流容错**：`--concurrency N` 并行执行，429/5xx 自动指数退避
   重试——套餐限并发时表现为变慢，而不是评测失败。
-- **GitHub Actions 就绪**：内置 workflow 用目标分支跑 baseline、PR 跑
-  candidate，显著回归直接拦截合并（退出码 2）。
+- **GitHub Actions**：内置工作流对比目标分支和 PR。评测出错或发现显著回归时
+  检查会失败。将 `regression-gate` 设为必需检查即可拦截合并。
 
 完整使用指南：**[docs/USAGE.md](docs/USAGE.md)**
 
@@ -51,20 +49,32 @@ schema、重构 agent 循环代码，同样可能让行为漂移。单元测试�
 
 ```bash
 # 装一次，在任何项目里都能用 `fisherman` 命令，不需要先发布到 PyPI。
-pipx install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+pipx install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 # 或者用 uv：
-uv tool install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+uv tool install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 
 # 或者装进当前环境
-pip install "fisherman[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 
 # 或者从本地 clone 安装
 pip install -e .          # 真实模型裁判/agent 再装 pip install -e ".[llm]"
 
-# 跑静态回归集（离线、确定性的 toy agent）
+# 在仓库根目录运行离线示例。候选版本会故意触发断言失败。
 python -m fisherman.cli run --cases examples/cases.yaml \
-    --agent examples.toy_agent:agent --judge-backend stub --samples 2
+    --agent examples.toy_agent:agent --judge-backend stub --samples 2 \
+    --run-id baseline --db fisherman-demo.db
+python -m fisherman.cli run --cases examples/cases.yaml \
+    --agent examples.toy_agent_regressed:agent --judge-backend stub --samples 2 \
+    --run-id candidate --db fisherman-demo.db --record-only
+python -m fisherman.cli diff baseline candidate --db fisherman-demo.db
+python -m fisherman.cli compare baseline candidate --db fisherman-demo.db  # 预期退出码 2
+```
 
+发行包名为 `fisherman-agent-eval`，命令和 Python 导入名均为 `fisherman`。
+
+其他离线示例：
+
+```bash
 # 多轮仿真（脚本化 persona，含提示词泄露攻击场景）
 python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
     --agent examples.toy_chat_agent:agent --judge-backend stub --samples 2
@@ -72,10 +82,6 @@ python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
 # coding agent 用例（对仓库 fixture 断言工作区终态）
 python -m fisherman.cli run --cases examples/cases_coding.yaml \
     --agent examples.coding_agent:agent
-
-# 门禁：统计对比两次运行
-python -m fisherman.cli compare baseline candidate    # 退出码 2 = 显著回归
-python -m fisherman.cli diff baseline candidate       # 轨迹 diff
 
 # case 供给：从历史 trace 蒸馏新 case（tool 调用序列派生 tool_called 断言）
 python -m fisherman.cli distill --out cases_distilled.yaml --limit 50
@@ -143,10 +149,10 @@ export FISHERMAN_PRICING=pricing.yaml
 
 ## CI 门禁怎么工作
 
-`.github/workflows/fisherman.yml`：每个 PR 触发后，用 git worktree 签出
-目标分支跑 `baseline`，PR 代码跑 `candidate`，两边共用同一个 SQLite 库的
-run id。`diff` 永远输出轨迹对比报告；`compare` 发现显著回归时以退出码 2
-拦截合并。示例完全离线（stub 裁判），CI 不需要配任何密钥。
+[示例工作流](.github/workflows/fisherman.yml) 在每个 PR 中，用目标分支的同一套
+用例和 fixture 评测两个版本。`--record-only` 将断言失败保存为评测结果，执行错误
+仍会使任务失败。`compare` 要求两边的用例 ID 和每个用例的采样数一致，结果不完整
+或不匹配时返回 `1`，发现显著回归时返回 `2`。离线示例使用 stub 裁判，无需密钥。
 
 ## 目录结构
 

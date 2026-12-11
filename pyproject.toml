@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "fisherman"
-version = "0.2.0"
+name = "fisherman-agent-eval"
+version = "0.3.0"
 description = "Regression evaluation harness for LLM agents: OTel tracing, SQLite storage, rule assertions, CI gate"
 readme = "README.md"
 license = "MIT"

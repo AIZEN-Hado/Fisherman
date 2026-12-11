@@ -17,6 +17,10 @@ IMPROVEMENT = "improvement"
 NO_CHANGE = "no_change"
 
 
+class ComparisonDataError(ValueError):
+    """The recorded results cannot support a paired comparison."""
+
+
 @dataclass
 class CaseDelta:
     case_id: str
@@ -69,9 +73,9 @@ class Comparison:
     def verdict(self) -> str:
         if not self.significant:
             return NO_CHANGE
-        if self.mean_diff < 0:
+        if self.regression_flips > self.improvement_flips:
             return REGRESSION
-        if self.mean_diff > 0:
+        if self.improvement_flips > self.regression_flips:
             return IMPROVEMENT
         return NO_CHANGE
 
@@ -107,6 +111,16 @@ def per_case_pass_rate(rows: list[dict]) -> dict[str, float]:
     return {cid: sum(v) / len(v) for cid, v in rates.items()}
 
 
+def _sample_counts(rows: list[dict], run_id: str) -> dict[str, int]:
+    indices: dict[str, list[int]] = {}
+    for row in rows:
+        indices.setdefault(row["case_id"], []).append(row["sample_idx"])
+    for case_id, samples in indices.items():
+        if samples != list(range(len(samples))):
+            raise ComparisonDataError(f"run {run_id} has missing or duplicate sample indices for case {case_id!r}")
+    return {case_id: len(samples) for case_id, samples in indices.items()}
+
+
 def validate_alpha(alpha: float) -> float:
     """Reject a significance level that would disable the gate.
 
@@ -130,9 +144,9 @@ def validate_alpha(alpha: float) -> float:
 def compare_runs(storage: Storage, run_a: str, run_b: str, alpha: float = 0.05) -> Comparison:
     """Compare two recorded runs.
 
-    Raises ValueError for an alpha outside (0, 1), and LookupError when a run
-    has no results or the two share no cases — callers map those to their own
-    handling.
+    Both runs must cover the same cases with equal sample counts per case.
+    Missing runs or disjoint suites raise LookupError. Inconsistent results
+    raise ComparisonDataError.
     """
     alpha = validate_alpha(alpha)
     rows_a = storage.get_run_results(run_a)
@@ -143,12 +157,28 @@ def compare_runs(storage: Storage, run_a: str, run_b: str, alpha: float = 0.05) 
 
     rates_a = per_case_pass_rate(rows_a)
     rates_b = per_case_pass_rate(rows_b)
-    common = sorted(set(rates_a) & set(rates_b))
-    if not common:
+    if not rates_a.keys() & rates_b.keys():
         raise LookupError("runs have no cases in common")
+    if rates_a.keys() != rates_b.keys():
+        only_a = ", ".join(sorted(rates_a.keys() - rates_b.keys())) or "none"
+        only_b = ", ".join(sorted(rates_b.keys() - rates_a.keys())) or "none"
+        raise ComparisonDataError(
+            f"case IDs differ between runs (only in {run_a}: {only_a}; only in {run_b}: {only_b})"
+        )
 
-    va = [rates_a[c] for c in common]
-    vb = [rates_b[c] for c in common]
+    counts_a = _sample_counts(rows_a, run_a)
+    counts_b = _sample_counts(rows_b, run_b)
+    case_ids = sorted(rates_a)
+    mismatches = [
+        f"{case_id} ({counts_a[case_id]} vs {counts_b[case_id]})"
+        for case_id in case_ids
+        if counts_a[case_id] != counts_b[case_id]
+    ]
+    if mismatches:
+        raise ComparisonDataError(f"sample counts differ between {run_a} and {run_b}: {', '.join(mismatches)}")
+
+    va = [rates_a[c] for c in case_ids]
+    vb = [rates_b[c] for c in case_ids]
     # A "flip" is a case that was fully passing and no longer is, or vice versa.
     b_flips = sum(1 for a, b in zip(va, vb, strict=True) if a == 1.0 and b < 1.0)
     c_flips = sum(1 for a, b in zip(va, vb, strict=True) if a < 1.0 and b == 1.0)
@@ -157,7 +187,7 @@ def compare_runs(storage: Storage, run_a: str, run_b: str, alpha: float = 0.05) 
     return Comparison(
         run_a=run_a,
         run_b=run_b,
-        deltas=[CaseDelta(c, rates_a[c], rates_b[c]) for c in common],
+        deltas=[CaseDelta(c, rates_a[c], rates_b[c]) for c in case_ids],
         mean_diff=mean_diff,
         ci_low=lo,
         ci_high=hi,

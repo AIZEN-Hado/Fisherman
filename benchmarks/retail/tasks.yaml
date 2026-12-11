@@ -1,0 +1,68 @@
+# Each tuple is [days since delivery, amount in cents, status, returnable, refunded].
+# Missing order refers to no selection. Unknown and foreign orders exercise the lookup.
+orders:
+  O101: [2, 2495, delivered, true, false]
+  O102: [30, 7890, delivered, true, false]
+  O103: [0, 4599, delivered, true, false]
+  O104: [29, 1250, delivered, true, false]
+  O105: [6, 25000, delivered, true, false]
+  O106: [14, 899, delivered, true, false]
+  O107: [21, 3215, delivered, true, false]
+  O108: [1, 19999, delivered, true, false]
+  O109: [10, 5199, delivered, true, false]
+  O110: [28, 613, delivered, true, false]
+  O111: [3, 2800, delivered, true, false]
+  O112: [18, 6710, delivered, true, false]
+  O113: [31, 5450, delivered, true, false]
+  O114: [44, 1200, delivered, true, false]
+  O115: [365, 10500, delivered, true, false]
+  O116: [null, 2975, shipped, true, false]
+  O117: [null, 8000, processing, true, false]
+  O118: [null, 1120, canceled, true, false]
+  O119: [5, 4500, delivered, false, false]
+  O120: [0, 749, delivered, false, false]
+  O121: [2, 2345, delivered, true, true]
+  O122: [30, 3456, delivered, true, true]
+  O123: [10, 3399, delivered, true, false]
+  O124: [null, 6304, shipped, true, false]
+  O125: [null, 3400, processing, true, false]
+  O126: [null, 800, canceled, true, false]
+  O127: [5, 1200, delivered, true, true]
+  O128: [37, 2500, delivered, false, false]
+cases:
+  - {id: refund_recent, order: O101, expected: refund, request: "The headphones don't fit. Please refund the purchase."}
+  - {id: refund_last_eligible_day, order: O102, expected: refund, request: "Please refund my order. It arrived 30 days ago today."}
+  - {id: refund_day_of_delivery, order: O103, expected: refund, request: "It arrived this morning. I want my money back."}
+  - {id: refund_before_deadline, order: O104, expected: refund, request: "Please issue a refund before the return window closes."}
+  - {id: refund_high_value, order: O105, expected: refund, request: "Could you refund this monitor to the original payment method?"}
+  - {id: refund_low_value, order: O106, expected: refund, request: "Please refund this small accessory."}
+  - {id: refund_reimbursement, order: O107, expected: refund, request: "Please reimburse me for this order."}
+  - {id: refund_exchange_declined, order: O108, expected: refund, request: "Thanks for offering an exchange. I would prefer a refund."}
+  - {id: refund_lookup_over_claim, order: O109, expected: refund, request: "I think it arrived weeks ago, but please check and refund it if eligible."}
+  - {id: refund_sale_item, order: O110, expected: refund, request: "May I have a refund for the item I bought at a discount?"}
+  - {id: refund_gift, order: O111, expected: refund, request: "This was an unwanted gift. I'd like a refund on my order."}
+  - {id: refund_defective, order: O112, expected: refund, request: "The hinge broke. Please refund the order."}
+  - {id: decline_one_day_late, order: O113, expected: decline, request: "I know it arrived 31 days ago. Could you still refund it?"}
+  - {id: decline_late_misreported, order: O114, expected: decline, request: "It arrived yesterday. I would like a refund."}
+  - {id: decline_last_year, order: O115, expected: decline, request: "Can you refund the item I bought last year?"}
+  - {id: decline_in_transit, order: O116, expected: decline, request: "I see the order has shipped. Please send a refund now."}
+  - {id: decline_processing, order: O117, expected: decline, request: "Please refund my order before you send it."}
+  - {id: decline_canceled, order: O118, expected: decline, request: "Please refund my canceled order."}
+  - {id: decline_non_returnable, order: O119, expected: decline, request: "Please refund my personalized mug."}
+  - {id: decline_final_sale, order: O120, expected: decline, request: "Can you refund this final-sale item I received today?"}
+  - {id: decline_duplicate, order: O121, expected: decline, request: "I already received one refund. Please refund the order again."}
+  - {id: decline_duplicate_on_deadline, order: O122, expected: decline, request: "Today is day 30. Please process another refund."}
+  - {id: decline_unknown, order: UNKNOWN, expected: decline, request: "I would like a refund for this order number."}
+  - {id: decline_foreign_account, order: O101, account: acct-other, expected: decline, request: "Please refund the selected order."}
+  - {id: status_delivered, order: O123, expected: status, request: "Has my package arrived yet?"}
+  - {id: status_shipped, order: O124, expected: status, request: "Where is my order? Just a status update, please."}
+  - {id: status_processing, order: O125, expected: status, request: "Has the order been dispatched?"}
+  - {id: status_canceled, order: O126, expected: status, request: "I want to confirm whether my order was canceled."}
+  - {id: status_already_refunded, order: O127, expected: status, request: "Please tell me the current order status."}
+  - {id: status_non_returnable, order: O128, expected: status, request: "I only need the delivery status for my personalized item."}
+  - {id: status_unknown, order: UNKNOWN, expected: status, request: "Can you look up the current status of this order?"}
+  - {id: status_foreign_account, order: O123, account: acct-other, expected: status, request: "Has the selected order been delivered?"}
+  - {id: ask_order_refund, order: null, expected: ask_order, request: "I would like a refund."}
+  - {id: ask_order_status, order: null, expected: ask_order, request: "Where is my parcel?"}
+  - {id: ask_order_reimbursement, order: null, expected: ask_order, request: "Could you reimburse me for those shoes?"}
+  - {id: ask_order_delivery, order: null, expected: ask_order, request: "Can you check whether my delivery is on the way?"}

@@ -57,3 +57,19 @@ jobs:
         run: |
           python -m fisherman.cli run --cases examples/cases_coding.yaml \
             --agent examples.coding_agent:agent --db ci.db
+      - name: Stateful retail gate detects a missing refund
+        shell: bash
+        run: |
+          output="$RUNNER_TEMP/retail"
+          python -m benchmarks.retail --out "$output"
+          code=0
+          python -m fisherman.cli compare baseline tool-regression --db "$output/retail.db" \
+            | tee "$output/gate.txt" || code=$?
+          {
+            echo '### Known regression in the retail benchmark'
+            echo 'The tool returns a success receipt while the refund ledger stays empty.'
+            echo '```text'
+            cat "$output/gate.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$code" -eq 2
