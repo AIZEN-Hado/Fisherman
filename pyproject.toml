@@ -36,7 +36,7 @@ fisherman = "fisherman.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-fisherman = ["templates/*.html"]
+fisherman = ["templates/*.html", "static/*.css", "static/*.js", "static/*.woff2", "static/*-OFL.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

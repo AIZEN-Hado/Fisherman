@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% block page_attributes %}{% endblock %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,22 +9,26 @@
 <meta property="og:title" content="fisherman — CI for LLM agents">
 <meta property="og:description" content="Statistical regression gate for LLM agents. McNemar + paired bootstrap decide whether a change is a real regression or noise.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%239e612e'/%3E%3Cpath d='M8 20.5 13.5 11l5.5 9.5' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 11v9.5' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23415c12'/%3E%3Cpath d='M8 20.5 13.5 11l5.5 9.5' stroke='%23fff' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 11v9.5' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
+  @font-face {
+    font-family: Geist; src: url('/static/geist-latin.woff2') format('woff2');
+    font-style: normal; font-weight: 400 800; font-display: swap;
+  }
   /* ---- tokens ------------------------------------------------------------
-     One accent (ochre). Saturated colour is reserved for verdicts, so when
+     A chartreuse accent marks controls. In the dashboard, when
      something is green or red on this page it always means pass or fail. */
   :root {
-    --bg:      #f7f6f4;   /* warm off-white, never pure #fff */
-    --surface: #fffefc;
-    --raised:  #fbfaf7;
-    --ink:     #17161a;
-    --ink-dim: #605c57;
-    --ink-mute:#746f69;
-    --line:    #e5e2db;
-    --line-str:#d4d0c7;
-    --accent:  #9e612e;
-    --accent-s:#f2e6d8;
+    --bg:      #f4f6f2;   /* pale neutral with a green undertone */
+    --surface: #fcfdfa;
+    --raised:  #f0f3ec;
+    --ink:     #161b15;
+    --ink-dim: #4e584b;
+    --ink-mute:#586453;
+    --line:    #dee3d9;
+    --line-str:#c9d1c3;
+    --accent:  #415c12;
+    --accent-s:#e1e9ce;
     --pass:    #3d7a4e;
     --pass-s:  #e4eee4;
     --fail:    #a9443a;
@@ -32,23 +36,23 @@
     --shadow:  18 16 12;  /* rgb triplet: shadows carry the warm hue */
     --z-skip: 100;
 
-    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    --sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
             "Helvetica Neue", Arial, sans-serif;
     --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo,
             Consolas, "Liberation Mono", monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg:      #121113;
-      --surface: #1a181c;
-      --raised:  #201e23;
-      --ink:     #eae7e2;
-      --ink-dim: #a39d95;
-      --ink-mute:#8a8179;
-      --line:    #2b2830;
-      --line-str:#3a3641;
-      --accent:  #d79a62;
-      --accent-s:#2e2419;
+      --bg:      #0d110e;
+      --surface: #141a15;
+      --raised:  #191f19;
+      --ink:     #edf1e8;
+      --ink-dim: #b6c0b0;
+      --ink-mute:#9aa795;
+      --line:    #293328;
+      --line-str:#3b4838;
+      --accent:  #daee9c;
+      --accent-s:#2a3520;
       --pass:    #6cb782;
       --pass-s:  #18271c;
       --fail:    #e2857a;
@@ -57,19 +61,19 @@
     }
   }
   :root[data-theme="dark"] {
-    --bg: #121113; --surface: #1a181c; --raised: #201e23;
-    --ink: #eae7e2; --ink-dim: #a39d95; --ink-mute: #8a8179;
-    --line: #2b2830; --line-str: #3a3641;
-    --accent: #d79a62; --accent-s: #2e2419;
+    --bg: #0d110e; --surface: #141a15; --raised: #191f19;
+    --ink: #edf1e8; --ink-dim: #b6c0b0; --ink-mute: #9aa795;
+    --line: #293328; --line-str: #3b4838;
+    --accent: #daee9c; --accent-s: #2a3520;
     --pass: #6cb782; --pass-s: #18271c;
     --fail: #e2857a; --fail-s: #2c1a19;
     --shadow: 0 0 0;
   }
   :root[data-theme="light"] {
-    --bg: #f7f6f4; --surface: #fffefc; --raised: #fbfaf7;
-    --ink: #17161a; --ink-dim: #605c57; --ink-mute: #746f69;
-    --line: #e5e2db; --line-str: #d4d0c7;
-    --accent: #9e612e; --accent-s: #f2e6d8;
+    --bg: #f4f6f2; --surface: #fcfdfa; --raised: #f0f3ec;
+    --ink: #161b15; --ink-dim: #4e584b; --ink-mute: #586453;
+    --line: #dee3d9; --line-str: #c9d1c3;
+    --accent: #415c12; --accent-s: #e1e9ce;
     --pass: #3d7a4e; --pass-s: #e4eee4;
     --fail: #a9443a; --fail-s: #f6e3df;
     --shadow: 18 16 12;
@@ -123,7 +127,7 @@
   }
   .brand {
     display: inline-flex; align-items: baseline; gap: .5rem;
-    font-family: var(--mono); font-size: .95rem; font-weight: 600;
+    font-family: var(--sans); font-size: 1.12rem; font-weight: 670;
     letter-spacing: -.02em; color: var(--ink); text-decoration: none;
     white-space: nowrap;
   }
@@ -304,17 +308,19 @@
   footer .row { display: flex; gap: 1.25rem; flex-wrap: wrap; align-items: baseline; }
   footer p { margin: 0; max-width: 60ch; text-wrap: pretty; }
 </style>
+{% block head %}{% endblock %}
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
 
 <div class="topbar"><div class="wrap topbar-in">
-  <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>fisherman</a>
+  <a class="brand" href="/"><span class="mark" aria-hidden="true"></span>Fisherman</a>
   {% set path = request.url.path %}
   <nav class="main" aria-label="Main">
+    {% if path == "/" %}<a class="landing-nav-link" href="#benchmark">Benchmark</a>{% endif %}
     <a href="/runs" {% if path.startswith("/runs") %}aria-current="page"{% endif %}>Runs</a>
-    <a href="/compare?a=baseline&amp;b=candidate" {% if path == "/compare" %}aria-current="page"{% endif %}>Gate</a>
-    <a href="/diff?a=baseline&amp;b=candidate" {% if path == "/diff" %}aria-current="page"{% endif %}>Diff</a>
+    <a href="/compare?a={{ latest.run_a | urlencode if latest else 'baseline' }}&amp;b={{ latest.run_b | urlencode if latest else 'candidate' }}" {% if path == "/compare" %}aria-current="page"{% endif %}>Gate</a>
+    <a href="/diff?a={{ latest.run_a | urlencode if latest else 'baseline' }}&amp;b={{ latest.run_b | urlencode if latest else 'candidate' }}" {% if path == "/diff" %}aria-current="page"{% endif %}>Diff</a>
     <a href="/calibration" {% if path == "/calibration" %}aria-current="page"{% endif %}>Calibration</a>
   </nav>
 </div></div>
@@ -324,8 +330,8 @@
 </div></main>
 
 <footer><div class="wrap row">
-  <p>Read-only dashboard over a recorded eval database. Verdicts are computed by
-     the same code path as the CI gate, so this page cannot disagree with your build.</p>
+  <p>Fisherman · Regression evaluation for tool-using agents</p>
+  <a href="https://github.com/AIZEN-Hado/Fisherman">Source on GitHub <span aria-hidden="true">↗</span></a>
 </div></footer>
 </body>
 </html>

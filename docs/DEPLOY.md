@@ -8,9 +8,9 @@ docker run --rm -p 127.0.0.1:8080:8080 fisherman
 ```
 
 Open [the comparison page](http://127.0.0.1:8080/compare?a=baseline&b=candidate).
-The image builds a demo SQLite database with offline examples and checks that
-the bundled candidate produces the blocking verdict. The dashboard serves
-recorded results and traces. It uses no model credentials or database server.
+The image builds a demo SQLite database with the scripted retail benchmark and
+checks that the broken refund tool produces the blocking verdict. The dashboard
+serves recorded results and traces. It uses no model credentials or database server.
 
 ## View your own runs
 
@@ -33,3 +33,10 @@ serves the bundled database as a non-root user and listens on port `8080` by
 default. Set `PORT` if the platform supplies a different port. Check `/`,
 `/runs`, `/compare?a=baseline&b=candidate`, and `/calibration` on the deployed
 service.
+
+## Fizzmoth deployment
+
+The Render Docker service supplies the read-only demo. The Cloudflare Worker
+in [deploy/fizzmoth.mjs](../deploy/fizzmoth.mjs) serves the
+`fisherman.fizzmoth.dev` custom domain and forwards read requests to the
+service. Set the Worker's `FISHERMAN_ORIGIN` variable to the Render HTTPS URL.

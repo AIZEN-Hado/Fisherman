@@ -1,5 +1,5 @@
 # Read-only demo of the dashboard: the eval database is generated at build time
-# by the offline toy agents, so the image needs no API keys, no volume and no
+# by the offline retail benchmark, so the image needs no API keys, no volume and no
 # migrations, and the running container never writes.
 FROM python:3.12-slim
 
@@ -7,25 +7,16 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src/ src/
 COPY examples/ examples/
+COPY benchmarks/retail/ benchmarks/retail/
 # Not editable: an image wants the package in site-packages, not an egg-link
 # that needs setuptools at runtime. Generous timeout/retries because a slow or
 # flaky package index is the most common build failure.
 RUN pip install --no-cache-dir --timeout 120 --retries 10 ".[web]"
 
-# Record deliberately failing evaluations while surfacing build errors.
+# Seed the same missing-refund case study shown on the landing page.
 RUN set -eu; \
-    python -m fisherman.cli run --cases examples/cases.yaml \
-        --agent examples.toy_agent:agent --judge-backend stub \
-        --samples 5 --run-id baseline --db demo.db; \
-    python -m fisherman.cli run --cases examples/cases.yaml \
-        --agent examples.toy_agent_regressed:agent --judge-backend stub \
-        --samples 5 --run-id candidate --db demo.db --record-only; \
-    python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
-        --agent examples.toy_chat_agent:agent --judge-backend stub \
-        --samples 3 --run-id baseline --db demo.db; \
-    python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
-        --agent examples.toy_chat_agent_leaky:agent --judge-backend stub \
-        --samples 3 --run-id candidate --db demo.db --record-only; \
+    python -m benchmarks.retail --out /tmp/retail-demo --regression-id candidate; \
+    mv /tmp/retail-demo/retail.db demo.db; \
     python -m fisherman.cli calibrate --golden examples/golden.yaml \
         --judge-backend stub --db demo.db; \
     status=0; \

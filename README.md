@@ -278,7 +278,7 @@ Seven read-only pages over a recorded database: run history, per-case pass rates
 > [!IMPORTANT]
 > Read-only by design: the DB opens `mode=ro` and no route accepts a cases file. `command_exit` assertions run shell commands by design, so user-submitted cases on a public host would be remote code execution.
 
-🐳 `docker build -t fisherman . && docker run -p 8080:8080 fisherman` serves a self-contained demo whose database is seeded at build time by the offline toy agents. No API keys, no volume.
+🐳 `docker build -t fisherman . && docker run -p 8080:8080 fisherman` serves the offline retail benchmark with a seeded database, including the missing-refund trace. No API keys or volume required.
 
 <br>
 

@@ -19,6 +19,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -32,6 +33,7 @@ DB_ENV_VAR = "FISHERMAN_DB"
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 app = FastAPI(title="fisherman", docs_url=None, redoc_url=None)
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 
 def db_path() -> str:
@@ -110,11 +112,7 @@ def html_error(request: Request, exc: StarletteHTTPException):
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
-    """Dashboard home: show the current state of this database, not a pitch.
-
-    Falls back to the explainer only when there is nothing recorded yet, since
-    an empty tool has nothing to show and a first-time reader needs the context.
-    """
+    """Render the benchmark landing page and a view of the latest recorded runs."""
     path = db_path()
     if not Path(path).exists():
         return _page(request, "index.html", runs=[], latest=None)
@@ -125,7 +123,7 @@ def index(request: Request) -> HTMLResponse:
         if len(runs) >= 2:
             # newest against the next-newest: the comparison you most likely want
             try:
-                latest = compare_runs(storage, runs[1]["run_id"], runs[0]["run_id"])
+                latest = _cached_comparison(path, _db_stamp(path), runs[1]["run_id"], runs[0]["run_id"], 0.05)
             except (LookupError, ValueError):
                 latest = None
         return _page(request, "index.html", runs=runs, latest=latest)

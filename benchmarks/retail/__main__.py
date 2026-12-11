@@ -111,9 +111,12 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True, help="new directory for the database and results")
     parser.add_argument("--samples", type=int, default=3, help="trials per task and run")
     parser.add_argument("--endpoint", help="llama.cpp /completion URL for the pinned Qwen model; omit for offline mode")
+    parser.add_argument("--regression-id", default="tool-regression", help="run ID for the seeded tool failure")
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be >= 1")
+    if not args.regression_id or args.regression_id in {"baseline", "repeat", "prompt-revision"}:
+        parser.error("--regression-id must be a distinct run ID")
     if args.out.exists():
         parser.error("--out must be a new directory")
 
@@ -124,7 +127,7 @@ def main() -> None:
     configs = {"baseline": (BASELINE_POLICY, SEED, False)}
     if args.endpoint:
         configs["repeat"] = (BASELINE_POLICY, SEED + 10_000, False)
-    configs["tool-regression"] = (BASELINE_POLICY, SEED, True)
+    configs[args.regression_id] = (BASELINE_POLICY, SEED, True)
     if args.endpoint:
         configs["prompt-revision"] = (REVISED_POLICY, SEED, False)
 
@@ -150,7 +153,7 @@ def main() -> None:
                 metrics, failure = export_trials(storage, run_id, args.out / "trials.jsonl")
                 summary["runs"][run_id] = {**metrics, "seed_start": seed, "prompt_hash": prompt_version(policy)}
                 print(f"{run_id}: {metrics['passed_trials']}/{metrics['trials']} successful trials", flush=True)
-                if run_id == "tool-regression" and failure:
+                if run_id == args.regression_id and failure:
                     write_json(args.out / "failure.json", failure)
                 if run_id != "baseline":
                     cmp = compare_runs(storage, "baseline", run_id)

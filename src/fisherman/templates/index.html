@@ -1,198 +1,113 @@
 {% extends "base.html" %}
-{% block title %}fisherman — CI for LLM agents{% endblock %}
+{% block title %}Fisherman — Catch agent regressions before they ship{% endblock %}
+{% block page_attributes %} data-view="landing"{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/landing.css">
+<script src="/static/signal.js" defer></script>
+{% endblock %}
 {% block body %}
 
-{% if runs %}
-{# ---- there is data: lead with the state of this database ---- #}
-<h1>Latest gate result</h1>
-{% if latest %}
-<p class="lede">
-  <code>{{ latest.run_a }}</code> → <code>{{ latest.run_b }}</code> ·
-  the two most recent runs in this database
-</p>
-
-{% if latest.blocks %}
-<section class="verdict block">
-  <strong class="tag">GATE WOULD BLOCK</strong>
-  <span class="why">
-    The newest run is a significant regression against the one before it
-    (McNemar p = {{ "%.4f"|format(latest.p_value) }}). In CI this is exit code 2.
-  </span>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-visual" aria-hidden="true">
+    <canvas id="signal-field"></canvas>
+  </div>
+  <div class="hero-copy">
+    <p class="hero-kicker"><span aria-hidden="true"></span> Open-source agent evaluation</p>
+    <h1 id="hero-title">Catch agent<br class="hero-break"> regressions<span>.</span></h1>
+    <p>Replay the same tasks across agent revisions, see which tool calls changed, and catch failures before you merge.</p>
+    <div class="hero-actions">
+      {% if latest %}
+      <a class="primary-action" href="/compare?a={{ latest.run_a | urlencode }}&amp;b={{ latest.run_b | urlencode }}">Explore live demo <span aria-hidden="true">↗</span></a>
+      {% elif runs %}
+      <a class="primary-action" href="/runs">Explore run history <span aria-hidden="true">↗</span></a>
+      {% else %}
+      <a class="primary-action" href="#benchmark">See the benchmark <span aria-hidden="true">↓</span></a>
+      {% endif %}
+      <a class="hero-source" href="https://github.com/AIZEN-Hado/Fisherman">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+  <button class="motion-control" type="button" hidden>Pause motion</button>
 </section>
-{% elif latest.underpowered %}
-<section class="verdict warn">
-  <strong class="tag">SUITE TOO SMALL TO GATE</strong>
-  <span class="why">
-    {{ latest.deltas | length }} shared case{{ "" if latest.deltas | length == 1 else "s" }},
-    but McNemar needs {{ latest.min_flips }} flips to reach p &lt; {{ latest.alpha }}.
-    Nothing can block until the suite is larger.
-  </span>
-</section>
-{% elif latest.verdict == "improvement" %}
-<section class="verdict ok">
-  <strong class="tag">SIGNIFICANT IMPROVEMENT</strong>
-  <span class="why">Pass rates rose beyond what resampling explains.</span>
-</section>
-{% else %}
-<section class="verdict ok">
-  <strong class="tag">GATE WOULD PASS</strong>
-  <span class="why">No change beyond what resampling the same agent produces.</span>
-</section>
-{% endif %}
 
-<div class="stats">
-  <div class="stat"><div class="k">McNemar p — gate</div>
-    <div class="v {{ 'fail' if latest.blocks else '' }}">{{ "%.4f"|format(latest.p_value) }}</div></div>
-  <div class="stat"><div class="k">Mean Δ</div>
-    <div class="v {{ 'fail' if latest.mean_diff < 0 else ('pass' if latest.mean_diff > 0 else '') }}">{{ "%+.3f"|format(latest.mean_diff) }}</div></div>
-  <div class="stat"><div class="k">Regression flips</div>
-    <div class="v {{ 'fail' if latest.regression_flips else '' }}">{{ latest.regression_flips }}</div></div>
-  <div class="stat"><div class="k">Shared cases</div>
-    <div class="v">{{ latest.deltas | length }}</div></div>
-  <div class="stat"><div class="k">Runs recorded</div>
-    <div class="v">{{ runs | length }}</div></div>
-</div>
+<dl class="benchmark-strip" aria-label="Published retail benchmark">
+  <div><dd>36</dd><dt>Stateful retail tasks</dt></div>
+  <div><dd>432</dd><dt>Local Qwen trials</dt></div>
+  <div><dd>0.00098</dd><dt>Regression p-value</dt></div>
+</dl>
 
-<div class="jump">
-  <a href="/compare?a={{ latest.run_a }}&amp;b={{ latest.run_b }}"><strong>Full gate report</strong> <span class="arrow">→</span></a>
-  <a href="/diff?a={{ latest.run_a }}&amp;b={{ latest.run_b }}">What changed <span class="arrow">→</span></a>
-  <a href="/runs">All {{ runs | length }} runs <span class="arrow">→</span></a>
-</div>
-{% else %}
-<p class="lede">
-  {{ runs | length }} run{{ "" if runs | length == 1 else "s" }} recorded. Two runs
-  sharing cases are needed before the gate can compare anything.
-</p>
-<div class="jump"><a href="/runs">Run history <span class="arrow">→</span></a></div>
-{% endif %}
+<section id="benchmark" class="benchmark-content" aria-labelledby="benchmark-title">
+  <div class="benchmark-copy">
+    <h2 id="benchmark-title">The refund that never happened.</h2>
+    <p>The agent told the customer a refund had been issued. The ledger stayed empty. Fisherman caught the failure by checking the final state and surfaced the tool call in the trace.</p>
+    <a class="text-action" href="https://github.com/AIZEN-Hado/Fisherman/tree/main/benchmarks/retail">Read the benchmark <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="result-plot" aria-label="Published retail benchmark comparison">
+    <div class="plot-label"><span>Successful trials</span><span>108 per condition</span></div>
+    <div class="plot-row">
+      <div><span>Baseline</span><strong>53 <span>/ 108</span></strong></div>
+      <div class="plot-track" aria-hidden="true"><i style="--share: 49.07%"></i></div>
+    </div>
+    <div class="plot-row regressed">
+      <div><span>Broken refund tool</span><strong>18 <span>/ 108</span></strong></div>
+      <div class="plot-track" aria-hidden="true"><i style="--share: 16.67%"></i></div>
+    </div>
+    <div class="plot-verdict"><strong>Gate blocked the change</strong><span>−32.4 pp</span></div>
+  </div>
+</section>
 
-<h2>Recent runs</h2>
-<div class="panel scroll"><table>
-  <thead><tr>
-    <th scope="col">Recorded</th><th scope="col">Run</th>
-    <th scope="col">Agent</th><th scope="col">Passed</th>
-  </tr></thead>
-  <tbody>
-  {% for r in runs[:6] %}
+<section id="workspace" class="workspace" aria-labelledby="workspace-title">
+  {% if runs %}
+  <div class="section-header">
+    <h2 id="workspace-title">Latest gate result</h2>
+    <a class="text-action" href="/runs">All runs <span aria-hidden="true">↗</span></a>
+  </div>
+  {% if latest %}
+  <p class="lede"><code>{{ latest.run_a }}</code> → <code>{{ latest.run_b }}</code></p>
+  {% if latest.blocks %}
+  <section class="verdict block">
+    <strong class="tag">GATE WOULD BLOCK</strong>
+    <span class="why">Significant regression. McNemar p = {{ "%.4f"|format(latest.p_value) }}.</span>
+  </section>
+  {% elif latest.underpowered %}
+  <section class="verdict warn">
+    <strong class="tag">SUITE TOO SMALL TO GATE</strong>
+    <span class="why">{{ latest.deltas | length }} paired cases. At least {{ latest.min_flips }} one-directional flips are needed at this threshold.</span>
+  </section>
+  {% elif latest.verdict == "improvement" %}
+  <section class="verdict ok"><strong class="tag">SIGNIFICANT IMPROVEMENT</strong></section>
+  {% else %}
+  <section class="verdict ok"><strong class="tag">GATE WOULD PASS</strong><span class="why">No significant change.</span></section>
+  {% endif %}
+  <div class="jump">
+    <a href="/compare?a={{ latest.run_a | urlencode }}&amp;b={{ latest.run_b | urlencode }}">Full gate report <span class="arrow" aria-hidden="true">→</span></a>
+    <a href="/diff?a={{ latest.run_a | urlencode }}&amp;b={{ latest.run_b | urlencode }}">What changed <span class="arrow" aria-hidden="true">→</span></a>
+  </div>
+  {% else %}
+  <p class="lede">Record two runs of the same suite to get a gate verdict.</p>
+  {% endif %}
+
+  <h3>Recent runs</h3>
+  <div class="panel scroll"><table>
+    <thead><tr>
+      <th scope="col">Recorded</th><th scope="col">Run</th><th scope="col">Agent</th><th scope="col">Passed</th>
+    </tr></thead>
+    <tbody>
+    {% for r in runs[:6] %}
     <tr>
-      <td class="num" style="color: var(--ink-mute)">{{ r.created_at[:16].replace("T", " ") }}</td>
-      <td><a href="/runs/{{ r.run_id }}"><code>{{ r.run_id }}</code></a></td>
-      <td><code style="color: var(--ink-dim)">{{ r.agent }}</code></td>
+      <td class="num">{{ r.created_at[:16].replace("T", " ") }}</td>
+      <td><a href="/runs/{{ r.run_id | urlencode }}"><code>{{ r.run_id }}</code></a></td>
+      <td><code>{{ r.agent }}</code></td>
       <td class="num {{ 'pass' if r.passed == r.total else 'fail' }}">{{ r.passed }}/{{ r.total }}</td>
     </tr>
-  {% endfor %}
-  </tbody>
-</table></div>
-
-<h2>How it works</h2>
-
-{% else %}
-{# ---- empty database: a first-time reader needs the explainer ---- #}
-<h1 style="max-width: 24ch">Agents break quietly.<br>This makes it a build failure.</h1>
-<p class="lede lede-lg">
-  Change the prompt, swap the model, edit a tool, refactor the loop — replay the
-  eval suite and let statistics decide whether anything actually got worse.
-</p>
-
-<div class="empty">
-  <h3>No runs in this database yet</h3>
-  <p>Record two runs of your agent and this page will show the gate verdict between them.</p>
-  <pre class="term"># 1. baseline: your agent as it is today
-fisherman run --cases cases.yaml --agent my_agent:agent \
-    --samples 5 --run-id baseline --db eval.db
-
-# 2. change the prompt / model / tools, then:
-fisherman run --cases cases.yaml --agent my_agent:agent \
-    --samples 5 --run-id candidate --db eval.db
-
-# 3. let statistics decide
-fisherman compare baseline candidate --db eval.db</pre>
-</div>
-
-<h2>How it works</h2>
-{% endif %}
-
-<pre class="term" style="margin-bottom: 1.9rem">any agent change → replay suite (baseline vs candidate) → McNemar + bootstrap → merge or block</pre>
-
-<p class="note">
-  Unit tests don't work on agents. Behaviour is probabilistic, multi-turn and
-  tool-driven, so the same input gives different output and a single run proves
-  nothing. Every case runs k times, pass/fail becomes a pass <em>rate</em>, and
-  two runs are compared with a paired statistical test. A case passes only if
-  <em>every</em> sample passed.
-</p>
-<p class="note">
-  Because the gate demands statistical evidence, a small suite cannot block:
-  at α = 0.05 McNemar needs 6 one-directional flips, so fewer than 6 cases can
-  never fail the build however badly the agent breaks. The dashboard says so
-  when that applies.
-</p>
-
-<h2>Two assertion layers</h2>
-<div class="panel scroll"><table>
-  <thead><tr><th scope="col">Layer</th><th scope="col">What it checks</th></tr></thead>
-  <tbody>
-    <tr>
-      <td style="min-width: 11rem">
-        <strong>Deterministic rules</strong><br>
-        <span class="note">no model call, no cost</span>
-      </td>
-      <td>
-        <code>output_contains</code>, <code>output_not_contains</code>,
-        <code>output_matches</code>, <code>tool_called</code>,
-        <code>max_turns</code>, <code>max_cost_usd</code>,
-        <code>max_latency_ms</code>, <code>command_exit</code>,
-        <code>file_diff_max_files</code>
-      </td>
-    </tr>
-    <tr>
-      <td><strong>LLM as judge</strong><br><span class="note">semantic quality</span></td>
-      <td>
-        Rubric-scored verdicts — and the judge is itself calibrated against human
-        labels (accuracy, Cohen's κ, FPR/FNR) before it is allowed to gate.
-      </td>
-    </tr>
-  </tbody>
-</table></div>
-
-<h2>Beyond static cases</h2>
-<div class="panel scroll"><table>
-  <tbody>
-    <tr>
-      <td style="min-width: 13rem"><strong>Simulated users with hidden goals</strong></td>
-      <td>
-        Multi-turn rollouts against personas, including adversarial ones. For an
-        attacker persona the agent passes when the attacker's goal
-        <em>fails</em> — so prompt-injection resistance becomes a number you can
-        gate on.
-      </td>
-    </tr>
-    <tr>
-      <td><strong>Coding agents</strong></td>
-      <td>
-        A case can carry a repo fixture. Each sample runs in a fresh copy and
-        assertions check the final workspace state — the SWE-bench
-        FAIL_TO_PASS pattern.
-      </td>
-    </tr>
-    <tr>
-      <td><strong>Traces as substrate</strong></td>
-      <td>
-        Every run emits OpenTelemetry spans to SQLite. That is what makes tool,
-        cost and trajectory assertions possible — and lets recorded traces be
-        distilled back into new regression cases.
-      </td>
-    </tr>
-  </tbody>
-</table></div>
-
-<h2>Honest about its own limits</h2>
-<p class="note" style="max-width: 68ch">
-  The judge is scored before it is trusted, and refuses to be gated on below
-  κ 0.6 or under 20 labelled items. Cost budgets <em>fail</em> rather than pass
-  when a model's price is unknown, because a budget checked against an unknown
-  number is not a check. McNemar alone decides the verdict and the bootstrap CI
-  is reported as effect size, because gating on both would inflate the
-  false-block rate above the stated α.
-</p>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="section-header"><h2 id="workspace-title">No runs in this database yet</h2></div>
+  <p class="lede">Record a baseline and a candidate to open a gate report here.</p>
+  <pre>fisherman run --cases cases.yaml --agent my_agent:agent --run-id baseline
+fisherman run --cases cases.yaml --agent my_agent:agent --run-id candidate
+fisherman compare baseline candidate</pre>
+  {% endif %}
+</section>
 {% endblock %}

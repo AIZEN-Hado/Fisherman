@@ -374,6 +374,12 @@ class TestIndexShowsData:
         assert "Latest gate result" in html
         assert "GATE WOULD BLOCK" in html
         assert "Recent runs" in html
+        assert 'id="signal-field"' in html
+        assert 'href="/compare?a=baseline&amp;b=candidate"' in html
+
+    def test_landing_assets_are_served(self, client):
+        for name in ("landing.css", "signal.js", "geist-latin.woff2"):
+            assert client.get(f"/static/{name}").status_code == 200
 
     def test_falls_back_to_explainer_when_empty(self, tmp_path, monkeypatch):
         from fisherman import web
