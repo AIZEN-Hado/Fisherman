@@ -40,15 +40,14 @@ class TestLoadCases:
                             {"judge": {"rubric": 'needs "hello"', "threshold": 0.5}},
                         ],
                     },
-                    {"id": "c2", "input": "no assertions"},
+                    {"id": 2, "input": "numeric id", "assertions": [{"max_turns": 1}]},
                 ]
             ),
             encoding="utf-8",
         )
         cases = load_cases(p, judge=Judge(StubBackend()))
-        assert [c.id for c in cases] == ["c1", "c2"]
+        assert [c.id for c in cases] == ["c1", "2"]
         assert len(cases[0].assertions) == 2
-        assert cases[1].assertions == []
 
     def test_non_list_file_raises(self, tmp_path):
         p = tmp_path / "cases.yaml"

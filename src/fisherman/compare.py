@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from .stats import mcnemar_exact, paired_bootstrap
 from .storage import Storage
 
+DEFAULT_ALPHA = 0.05
+
 # Verdicts, in gate terms.
 REGRESSION = "regression"
 IMPROVEMENT = "improvement"
@@ -30,6 +32,10 @@ class CaseDelta:
     @property
     def changed(self) -> bool:
         return self.rate_a != self.rate_b
+
+    @property
+    def shift(self) -> float:
+        return self.rate_b - self.rate_a
 
 
 def min_flips_to_block(alpha: float) -> int:
@@ -85,14 +91,32 @@ class Comparison:
         return min_flips_to_block(self.alpha)
 
     @property
-    def underpowered(self) -> bool:
-        """True when the suite is too small for McNemar to reach significance.
+    def blockable(self) -> int:
+        """Cases that fully pass at baseline, the only ones that can regress."""
+        return sum(1 for d in self.deltas if d.rate_a == 1.0)
 
-        The gate cannot block a regression it has no statistical power to
-        detect, and it reports "no significant change" either way — so this has
-        to be surfaced, not inferred.
+    @property
+    def power_warning(self) -> str:
+        """Why this comparison could not have blocked, or "" when it could."""
+        if not self.underpowered:
+            return ""
+        return (
+            f"only {self.blockable} of {len(self.deltas)} cases pass at baseline, but McNemar needs"
+            f" {self.min_flips} one-directional flips to reach p < {self.alpha}. This comparison"
+            " cannot block a regression at any severity: even every one of them failing would not"
+            f" be significant. Add or fix cases until at least {self.min_flips} pass at baseline."
+        )
+
+    @property
+    def underpowered(self) -> bool:
+        """True when no outcome of the candidate could have reached significance.
+
+        Only a case that passes at baseline can flip to failing, so what counts
+        is the passing cases, not the size of the suite: 30 cases with 4
+        passing can never block. The gate reports "no significant change"
+        either way, so this has to be surfaced, not inferred.
         """
-        return len(self.deltas) < self.min_flips
+        return self.blockable < self.min_flips
 
     @property
     def blocks(self) -> bool:
@@ -102,6 +126,14 @@ class Comparison:
     @property
     def exit_code(self) -> int:
         return 2 if self.blocks else 0
+
+    @property
+    def ranked_deltas(self) -> list[CaseDelta]:
+        """Worst regressions first, then improvements, then unchanged cases."""
+        return sorted(
+            self.deltas,
+            key=lambda d: (d.shift == 0, d.shift > 0, -abs(d.shift), d.case_id),
+        )
 
 
 def per_case_pass_rate(rows: list[dict]) -> dict[str, float]:
@@ -141,7 +173,7 @@ def validate_alpha(alpha: float) -> float:
     return float(alpha)
 
 
-def compare_runs(storage: Storage, run_a: str, run_b: str, alpha: float = 0.05) -> Comparison:
+def compare_runs(storage: Storage, run_a: str, run_b: str, alpha: float = DEFAULT_ALPHA) -> Comparison:
     """Compare two recorded runs.
 
     Both runs must cover the same cases with equal sample counts per case.

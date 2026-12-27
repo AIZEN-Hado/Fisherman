@@ -198,7 +198,7 @@ class TestLoadScenarios:
     def test_max_turns_defaults_to_eight(self, tmp_path):
         p = self._write(
             tmp_path,
-            [{"id": "s", "persona": {"style": "x", "hidden_goal": "g", "script": []}}],
+            [{"id": "s", "persona": {"style": "x", "hidden_goal": "g"}, "assertions": [{"max_turns": 9}]}],
         )
         assert load_scenarios(p)[0].max_turns == 8
 

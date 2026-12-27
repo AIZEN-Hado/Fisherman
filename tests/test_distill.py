@@ -1,5 +1,6 @@
 """Distill: rebuild regression cases from recorded traces."""
 
+import pytest
 import yaml
 
 from fisherman.cli import main
@@ -156,11 +157,18 @@ class TestRender:
         out = tmp_path / "distilled.yaml"
         out.write_text(render_cases_yaml(cases), encoding="utf-8")
 
+        # "greeting" called no tool, so nothing was derived for it. The file has
+        # to be finished by hand before it can gate anything.
+        with pytest.raises(ValueError, match="'greeting' has no assertions"):
+            load_cases(out)
+        entries = yaml.safe_load(out.read_text(encoding="utf-8"))
+        entries[1]["assertions"] = [{"output_contains": "您好"}]
+        out.write_text(yaml.safe_dump(entries, allow_unicode=True), encoding="utf-8")
+
         loaded = load_cases(out)
         assert [c.id for c in loaded] == ["refund", "greeting"]
         assert loaded[0].input == "能退款吗"
         assert [a.name for a in loaded[0].assertions] == ["tool_called('lookup_order')"]
-        assert loaded[1].assertions == []
 
         # the derived tool_called assertion actually passes against the source trace
         spans = storage.get_spans(f"{0xA1:032x}")
@@ -188,7 +196,7 @@ class TestCli:
         assert [c["id"] for c in yaml.safe_load(out.read_text(encoding="utf-8"))] == ["refund"]
         assert "distilled 1 cases" in capsys.readouterr().out
 
-    def test_empty_db_exits_one(self, db_path, tmp_path, capsys):
+    def test_empty_db_exits_one(self, storage, db_path, tmp_path, capsys):
         out = tmp_path / "out.yaml"
         rc = main(["distill", "--db", db_path, "--out", str(out)])
         assert rc == 1

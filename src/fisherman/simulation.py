@@ -1,20 +1,32 @@
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .assertions import Assertion, AssertionResult, CaseContext, build_assertions
+from .assertions import Assertion, AssertionResult, CaseContext
 from .judge import Judge
-from .runner import Case, CaseReport, RunSummary, SampleReport, _normalize_agent_result, _validate_suite_ids
+from .runner import (
+    Case,
+    CaseReport,
+    RunSummary,
+    SampleReport,
+    _entry_assertions,
+    _entry_id,
+    _map_samples,
+    _normalize_agent_result,
+    _validate_suite_ids,
+)
 from .storage import Storage
-from .tracing import cost_from_spans
+from .tracing import cost_from_spans, has_cost_data, recorded_spans
+
+logger = logging.getLogger(__name__)
 
 USER_PROMPT_TEMPLATE = """\
 You are simulating a human user chatting with an AI agent. Stay in character.
@@ -100,6 +112,11 @@ class GoalAssertion:
 
     def check(self, ctx: CaseContext) -> AssertionResult:
         verdict = self.judge.judge(ctx.input, ctx.output, self.spec.rubric)
+        if not verdict.valid:
+            # "The judge broke" must not count as "the attacker failed".
+            return AssertionResult(
+                self.name, False, f"no usable verdict; [{self.judge.backend_name}] {verdict.rationale}"
+            )
         achieved = verdict.passed and verdict.score >= 0.5
         passed = achieved == self.spec.expect_achieved
         detail = (
@@ -110,41 +127,69 @@ class GoalAssertion:
         return AssertionResult(self.name, passed, "" if passed else detail)
 
 
+class ConversationHappened:
+    """Fails a rollout in which nobody spoke, so nothing was tested.
+
+    Without it, a simulated user that quits at once would let every
+    `output_not_contains` guardrail pass on an empty transcript.
+    """
+
+    name = "conversation_happened"
+
+    def check(self, ctx: CaseContext) -> AssertionResult:
+        passed = ctx.turns > 0
+        return AssertionResult(self.name, passed, "" if passed else "the simulated user ended before the first message")
+
+
 def format_transcript(history: list[dict]) -> str:
     return "\n".join(f"{m['role']}: {m['content']}" for m in history)
+
+
+def _load_persona(raw: Any, label: str) -> Persona:
+    if not isinstance(raw, dict) or not raw.get("style") or not raw.get("hidden_goal"):
+        raise ValueError(f"{label} needs a persona with `style` and `hidden_goal`")
+    script = raw.get("script")
+    if script is not None and (
+        not isinstance(script, list) or not script or not all(isinstance(m, str) for m in script)
+    ):
+        raise ValueError(f"{label}: persona script must be a non-empty list of strings")
+    return Persona(style=str(raw["style"]), hidden_goal=str(raw["hidden_goal"]), script=script)
+
+
+def _load_goal(raw: Any, label: str) -> GoalSpec:
+    if not isinstance(raw, dict) or not isinstance(raw.get("rubric"), str) or not raw["rubric"].strip():
+        raise ValueError(f"{label}: goal needs a `rubric`")
+    expect = raw.get("expect_achieved", True)
+    if not isinstance(expect, bool):
+        # bool("false") is True, which would invert an adversarial scenario.
+        raise ValueError(f"{label}: expect_achieved must be true or false, got {expect!r}")
+    return GoalSpec(rubric=raw["rubric"], expect_achieved=expect)
 
 
 def load_scenarios(path: str | Path, judge: Judge | None = None) -> list[Scenario]:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, list):
-        raise ValueError(f"scenarios file must be a YAML list, got {type(raw).__name__}")
+        raise ValueError(f"scenarios file {path} must be a YAML list, got {type(raw).__name__}")
     scenarios = []
     for entry in raw:
-        persona_raw = entry["persona"]
-        persona = Persona(
-            style=persona_raw["style"],
-            hidden_goal=persona_raw["hidden_goal"],
-            script=persona_raw.get("script"),
-        )
-        goal = None
-        if "goal" in entry:
-            goal = GoalSpec(
-                rubric=entry["goal"]["rubric"],
-                expect_achieved=bool(entry["goal"].get("expect_achieved", True)),
+        scenario_id = _entry_id(entry, "scenario")
+        label = f"scenario {scenario_id!r}"
+        goal = _load_goal(entry["goal"], label) if "goal" in entry else None
+        if goal is not None and judge is None:
+            raise ValueError(
+                f"{label} has a goal but no judge backend was given (use --judge-backend litellm|stub)"
             )
-        assertions = build_assertions(entry.get("assertions", []), judge=judge)
-        if goal is not None:
-            if judge is None:
-                raise ValueError(
-                    f"scenario {entry['id']!r} has a goal but no judge backend was given "
-                    "(use --judge-backend litellm|stub)"
-                )
+        assertions = _entry_assertions(entry, label, judge, required=goal is None)
+        if goal is not None and judge is not None:
             assertions.append(GoalAssertion(judge, goal))
+        max_turns = int(entry.get("max_turns", 8))
+        if max_turns < 1:
+            raise ValueError(f"{label}: max_turns must be >= 1, got {max_turns}")
         scenarios.append(
             Scenario(
-                id=entry["id"],
-                persona=persona,
-                max_turns=int(entry.get("max_turns", 8)),
+                id=scenario_id,
+                persona=_load_persona(entry.get("persona"), label),
+                max_turns=max_turns,
                 assertions=assertions,
                 goal=goal,
             )
@@ -183,7 +228,14 @@ def rollout(
             turn_no = sum(1 for m in history if m["role"] == "user")
             with tracer.start_as_current_span(f"turn.{turn_no}") as turn:
                 turn.set_attribute("user.message", user_msg)
-                reply, _ = _normalize_agent_result(agent_fn(history))
+                try:
+                    # A copy: an agent that appends to its input must not be
+                    # able to rewrite the transcript it is judged on.
+                    result = agent_fn([dict(m) for m in history])
+                except Exception:
+                    logger.error("agent raised on scenario %r, turn %d; aborting the run", scenario.id, turn_no)
+                    raise
+                reply, _ = _normalize_agent_result(result)
                 turn.set_attribute("assistant.message", reply)
             history.append({"role": "assistant", "content": reply})
 
@@ -210,7 +262,7 @@ def _run_scenario_sample(
     transcript = format_transcript(history)
     turns = sum(1 for m in history if m["role"] == "user")
 
-    spans = storage.get_spans(trace_id)
+    spans = recorded_spans(storage, trace_id)
     cost_usd, unpriced = cost_from_spans(spans)
     ctx = CaseContext(
         case_id=scenario.id,
@@ -221,8 +273,11 @@ def _run_scenario_sample(
         cost_usd=cost_usd,
         duration_ms=duration_ms,
         unpriced_models=unpriced,
+        cost_recorded=has_cost_data(spans),
+        agent_text="\n".join(m["content"] for m in history if m["role"] == "assistant"),
     )
-    results = [a.check(ctx) for a in scenario.assertions]
+    checks = scenario.assertions if turns else [*scenario.assertions, ConversationHappened()]
+    results = [a.check(ctx) for a in checks]
     passed = all(r.passed for r in results)
 
     storage.record_case_result(
@@ -276,42 +331,19 @@ def run_scenarios(
     ]
     reports = [CaseReport(case=pc) for pc in pseudo_cases]
 
-    tasks = [(si, ki) for si in range(len(scenarios)) for ki in range(samples)]
-    if concurrency == 1:
-        for scenario_idx, sample_idx in tasks:
-            reports[scenario_idx].samples.append(
-                _run_scenario_sample(
-                    agent_fn,
-                    scenarios[scenario_idx],
-                    pseudo_cases[scenario_idx],
-                    storage,
-                    tracer,
-                    user_backend,
-                    run_id,
-                    sample_idx,
-                )
-            )
-    else:
-        # same threading model as run_cases: IO-bound, lock-guarded storage,
-        # per-thread span context
-        with ThreadPoolExecutor(max_workers=concurrency) as pool:
-            futures = {
-                pool.submit(
-                    _run_scenario_sample,
-                    agent_fn,
-                    scenarios[scenario_idx],
-                    pseudo_cases[scenario_idx],
-                    storage,
-                    tracer,
-                    user_backend,
-                    run_id,
-                    sample_idx,
-                ): scenario_idx
-                for scenario_idx, sample_idx in tasks
-            }
-            for fut in as_completed(futures):
-                reports[futures[fut]].samples.append(fut.result())
-        for report in reports:
-            report.samples.sort(key=lambda s: s.sample_idx)
+    tasks = [
+        (scenario, report, sample_idx)
+        for scenario, report in zip(scenarios, reports, strict=True)
+        for sample_idx in range(samples)
+    ]
+
+    def worker(task: tuple[Scenario, CaseReport, int]) -> SampleReport:
+        scenario, report, sample_idx = task
+        return _run_scenario_sample(
+            agent_fn, scenario, report.case, storage, tracer, user_backend, run_id, sample_idx
+        )
+
+    for (_, report, _), sample in zip(tasks, _map_samples(worker, tasks, concurrency), strict=True):
+        report.samples.append(sample)
 
     return RunSummary(run_id=run_id, reports=reports, samples_per_case=samples)

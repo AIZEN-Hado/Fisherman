@@ -178,7 +178,7 @@ def _completion(messages: list[dict]):
         from litellm import completion
     except ImportError as e:
         raise RuntimeError(
-            "kimi_coding_agent requires `pip install fisherman[llm]`"
+            "kimi_coding_agent requires `pip install 'fisherman-agent-eval[llm]'`"
         ) from e
     model = MODEL
     kwargs: dict = {}

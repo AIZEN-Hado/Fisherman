@@ -189,5 +189,5 @@ class TestLiteLLMBackendConstruction:
             return real_import(name, *args, **kwargs)
 
         monkeypatch.setattr(builtins, "__import__", blocked)
-        with pytest.raises(RuntimeError, match=r"fisherman\[llm\]"):
+        with pytest.raises(RuntimeError, match=r"fisherman-agent-eval\[llm\]"):
             LiteLLMBackend().complete("hello")

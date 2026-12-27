@@ -41,6 +41,8 @@ class DistilledCase:
 
 def parse_since(value: str) -> int:
     """ISO date/datetime -> epoch nanoseconds. Naive values are treated as UTC."""
+    if value.endswith(("Z", "z")):  # Python 3.10's fromisoformat rejects it
+        value = value[:-1] + "+00:00"
     dt = datetime.fromisoformat(value)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
