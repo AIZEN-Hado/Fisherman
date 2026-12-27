@@ -40,7 +40,7 @@ retail policy. The broken variant returns the same receipt while skipping the
 ledger write. Each trial copies its fixture into a new workspace.
 
 ```bash
-python -m fisherman.cli compare baseline tool-regression --db retail-demo/retail.db
+fisherman compare baseline tool-regression --db retail-demo/retail.db
 ```
 
 The comparison should exit `2`. Read `retail-demo/failure.json` to see the
@@ -49,7 +49,7 @@ dashboard, install the `web` extra, run the command below, and select a failed
 case under **Runs → tool-regression**.
 
 ```bash
-FISHERMAN_DB=retail-demo/retail.db python -m uvicorn fisherman.web:app
+fisherman serve --db retail-demo/retail.db
 ```
 
 ## Reproduce the model experiment

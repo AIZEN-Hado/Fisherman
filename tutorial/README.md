@@ -7,11 +7,10 @@ From the repo root:
 
 ```bash
 python -m venv .venv
-./.venv/bin/pip install -e .
+. .venv/bin/activate              # Windows: .venv\Scripts\activate
+pip install -e ".[web]"
 cd tutorial
 ```
-
-Use `../.venv/bin/python` below (or activate the venv and just use `python`).
 
 ## The two files
 
@@ -36,15 +35,16 @@ def agent(question: str) -> str:
 ## 1. Test it, and save the result as "before"
 
 ```bash
-../.venv/bin/python -m fisherman.cli run \
+fisherman run \
     --cases cases.yaml --agent my_agent:agent \
     --samples 3 --run-id before --db tut.db
 ```
 
 ```
-PASS  refund_question    (samples 3/3, pass_rate=1.00)
-PASS  shipping_question  (samples 3/3, pass_rate=1.00)
-2/2 cases passed
+PASS  refund_question  (samples 3/3, pass_rate=1.00, 1.3ms, $0.000000)
+PASS  shipping_question  (samples 3/3, pass_rate=1.00, 1.0ms, $0.000000)
+
+2/2 cases passed  (mean pass rate 1.00)
 ```
 
 `--samples 3` runs each case three times. A real model gives a different answer
@@ -58,14 +58,16 @@ human. The kind of edit that sails through code review.
 ## 3. Test again, save as "after"
 
 ```bash
-../.venv/bin/python -m fisherman.cli run \
+fisherman run \
     --cases cases.yaml --agent my_agent:agent \
     --samples 3 --run-id after --db tut.db
 ```
 
 ```
-FAIL  refund_question  (samples 0/3, pass_rate=0.00)
+FAIL  refund_question  (samples 0/3, pass_rate=0.00, 1.2ms, $0.000000)
       x [sample 0] output_contains('30 days'): substring not found in output
+      x [sample 1] output_contains('30 days'): substring not found in output
+      x [sample 2] output_contains('30 days'): substring not found in output
 ```
 
 Caught — with the exact case and the exact assertion that broke.
@@ -73,30 +75,32 @@ Caught — with the exact case and the exact assertion that broke.
 ## 4. Compare the two runs
 
 ```bash
-../.venv/bin/python -m fisherman.cli compare before after --db tut.db
+fisherman compare before after --db tut.db
 ```
 
 ```
-refund_question    1.00 -> 0.00   <- changed
-shipping_question  1.00 -> 1.00
+  refund_question    1.00 -> 0.00  <- changed
+  shipping_question  1.00 -> 1.00
 ```
 
 That is the whole tool: **save a result → change your agent → save again →
-compare.**
+compare.** Run `fisherman serve --db tut.db` to see the same thing in a browser.
 
 ## Why it says "gate would PASS" anyway
 
 With only 2 cases, `compare` reports the failure but will not block a build:
 
 ```
-WARNING: only 2 cases in common, but McNemar needs 6 one-directional
-  flips to reach p < 0.05.
+WARNING: only 2 of 2 cases pass at baseline, but McNemar needs 6
+one-directional flips to reach p < 0.05. This comparison cannot block a
+regression at any severity: ...
 ```
 
 The gate demands statistical evidence, and 2 cases cannot provide it — like a
 poll of two people. Six is the minimum where blocking is possible; **15–30 is
 what you want in practice.** This is deliberate: it is why the gate does not
-fire on a model's random noise.
+fire on a model's random noise. In CI, `compare --require-power` makes such a
+suite fail instead of quietly passing.
 
 ## Next
 

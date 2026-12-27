@@ -23,15 +23,17 @@ python -m build
 python -m twine check --strict dist/*
 ```
 
-Install the wheel in a fresh virtual environment. For version `0.3.0`:
+The `package` job in CI does the same on every pull request and runs the
+installed wheel outside the checkout. To repeat it by hand, install the wheel in
+a fresh virtual environment. For version `0.3.0`:
 
 ```bash
 python -m venv .venv-release
 .venv-release/bin/python -m pip install "dist/fisherman_agent_eval-0.3.0-py3-none-any.whl[web]"
-.venv-release/bin/fisherman --help
+.venv-release/bin/fisherman --version
 ```
 
-Run the [offline regression demo](../README.md#quickstart) with that environment
+Run the [offline regression demo](../README.md#-quickstart) with that environment
 active. It should classify the bundled candidate as a significant regression
 and exit `2`.
 

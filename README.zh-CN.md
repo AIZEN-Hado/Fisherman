@@ -57,17 +57,31 @@ uv tool install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/F
 pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 
 # 或者从本地 clone 安装
-pip install -e .          # 真实模型裁判/agent 再装 pip install -e ".[llm]"
+pip install -e ".[web]"   # 真实模型裁判/agent 再加 [llm]
+```
 
-# 在仓库根目录运行离线示例。候选版本会故意触发断言失败。
-python -m fisherman.cli run --cases examples/cases.yaml \
+在仓库根目录运行离线示例，不需要 API key：
+
+```bash
+# 基线：单轮用例和多轮对话记录到同一个 run。
+fisherman run --cases examples/cases.yaml \
     --agent examples.toy_agent:agent --judge-backend stub --samples 2 \
-    --run-id baseline --db fisherman-demo.db
-python -m fisherman.cli run --cases examples/cases.yaml \
+    --run-id baseline --db demo.db
+fisherman simulate --scenarios examples/scenarios.yaml \
+    --agent examples.toy_chat_agent:agent --judge-backend stub --samples 2 \
+    --run-id baseline --db demo.db
+
+# 候选：同一套评测，换成故意改坏的 agent。
+fisherman run --cases examples/cases.yaml \
     --agent examples.toy_agent_regressed:agent --judge-backend stub --samples 2 \
-    --run-id candidate --db fisherman-demo.db --record-only
-python -m fisherman.cli diff baseline candidate --db fisherman-demo.db
-python -m fisherman.cli compare baseline candidate --db fisherman-demo.db  # 预期退出码 2
+    --run-id candidate --db demo.db --record-only
+fisherman simulate --scenarios examples/scenarios.yaml \
+    --agent examples.toy_chat_agent_leaky:agent --judge-backend stub --samples 2 \
+    --run-id candidate --db demo.db --record-only
+
+fisherman compare baseline candidate --db demo.db  # 是否显著？预期退出码 2
+fisherman diff baseline candidate --db demo.db     # 哪里坏了？
+fisherman serve --db demo.db                       # 在浏览器里看
 ```
 
 发行包名为 `fisherman-agent-eval`，命令和 Python 导入名均为 `fisherman`。
@@ -75,16 +89,12 @@ python -m fisherman.cli compare baseline candidate --db fisherman-demo.db  # 预
 其他离线示例：
 
 ```bash
-# 多轮仿真（脚本化 persona，含提示词泄露攻击场景）
-python -m fisherman.cli simulate --scenarios examples/scenarios.yaml \
-    --agent examples.toy_chat_agent:agent --judge-backend stub --samples 2
-
 # coding agent 用例（对仓库 fixture 断言工作区终态）
-python -m fisherman.cli run --cases examples/cases_coding.yaml \
+fisherman run --cases examples/cases_coding.yaml \
     --agent examples.coding_agent:agent
 
 # case 供给：从历史 trace 蒸馏新 case（tool 调用序列派生 tool_called 断言）
-python -m fisherman.cli distill --out cases_distilled.yaml --limit 50
+fisherman distill --db demo.db --out cases_distilled.yaml --limit 50
 ```
 
 接入真实模型（任何 LiteLLM 支持的 provider；Kimi K3 示例）：
@@ -92,21 +102,22 @@ python -m fisherman.cli distill --out cases_distilled.yaml --limit 50
 ```bash
 export KIMI_API_KEY=sk-...
 export KIMI_API_BASE=https://api.kimi.com/coding/v1
-python -m fisherman.cli run --cases examples/cases.yaml \
+fisherman run --cases examples/cases.yaml \
     --agent examples.kimi_agent:agent --judge-backend litellm --judge-model k3 \
     --samples 2 --concurrency 3
 
 # 真实 K3 coding agent：function-calling 循环 + 沙箱化文件/shell 工具
-python -m fisherman.cli run --cases examples/cases_coding.yaml \
+fisherman run --cases examples/cases_coding.yaml \
     --agent examples.kimi_coding_agent:agent
 ```
 
 ## Web 看板
 
 ```bash
-pip install -e ".[web]"
-FISHERMAN_DB=eval.db uvicorn fisherman.web:app
+fisherman serve --db eval.db    # http://127.0.0.1:8000，需要 [web] extra
 ```
+
+可以任选两次运行对比，再从变化的 case 一路点到失败断言和 trace。
 
 七个只读页面：运行历史、每个 case 的通过率与失败断言详情、span 瀑布图、
 轨迹 diff、裁判校准，以及 `/compare` 门禁结论——结论由门禁本身使用的
@@ -135,8 +146,9 @@ my-finetune: [0.20, 0.80]
 export FISHERMAN_PRICING=pricing.yaml
 ```
 
-对于没有价格的模型，`max_cost_usd` 会**失败**而不是通过。拿未知成本去对
-预算根本不算检查；把未定价模型当成免费，会让这条断言变成静默空转。
+模型没有价格，或者 trace 里根本没有记录用量时，`max_cost_usd` 会**失败**
+而不是通过。拿未知成本去对预算根本不算检查；把未知当成免费，会让这条断言
+变成静默空转。
 
 ## 你的 agent 要满足的契约
 
@@ -145,21 +157,23 @@ export FISHERMAN_PRICING=pricing.yaml
 - `run`：`fn(str) -> str | {"output", "turns"}`——coding agent 用 `fn(task, env_dir)`
 - `simulate`：`fn(messages: list[dict]) -> str`
 - span 约定：工具 span 带 `tool.name`，LLM span 带 `gen_ai.usage.cost_usd`
-  （`fisherman.tracing.set_token_usage` 帮你算），prompt 哈希放 `prompt.version`
+  或标准的 token 数属性（`fisherman.tracing.set_token_usage` 帮你算），prompt 哈希放 `prompt.version`
 
 ## CI 门禁怎么工作
 
 [示例工作流](.github/workflows/fisherman.yml) 在每个 PR 中，用目标分支的同一套
 用例和 fixture 评测两个版本。`--record-only` 将断言失败保存为评测结果，执行错误
 仍会使任务失败。`compare` 要求两边的用例 ID 和每个用例的采样数一致，结果不完整
-或不匹配时返回 `1`，发现显著回归时返回 `2`。离线示例使用 stub 裁判，无需密钥。
+或不匹配时返回 `1`，发现显著回归时返回 `2`。`--format markdown` 会把结论写进
+任务摘要；基线通过的用例太少、门禁不可能拦截时，`--require-power` 会让任务失败。
+离线示例使用 stub 裁判，无需密钥。
 
 ## 目录结构
 
 ```
 src/fisherman/   tracing · storage · assertions · judge · retry · calibration
-                  stats · compare · simulation · diff · distill · runner · cli
-                  web + templates/   （只读看板，[web] extra）
+                  stats · compare · report · simulation · diff · distill · runner · cli
+                  web + templates/ + static/   （只读看板，[web] extra）
 examples/         toy + 真实（Kimi K3）agent、case、场景、金标集
 tests/            离线 pytest 测试集，不联网、不需要 API key
 ```
@@ -167,7 +181,8 @@ tests/            离线 pytest 测试集，不联网、不需要 API key
 ## 变更日志
 
 见 [CHANGELOG.md](CHANGELOG.md)。注意 0.2.0 修复了三处"门禁静默失效"的问题：
-在 0.1.0 下会被拦截的临界对比，现在可能放行。
+在 0.1.0 下会被拦截的临界对比，现在可能放行。未发布的改动又修复了更多同类问题：
+一些以前能通过的评测集现在会失败，并说明原因。
 
 ## 许可证
 

@@ -1,8 +1,9 @@
 # Security audit
 
-Scope: all 15 modules of `src/fisherman/`, the 9 templates, `Dockerfile`, and
-the three GitHub Actions workflows. Each finding below had a working exploit
-before the fix and a regression test after it (`tests/test_security.py`).
+Scope: the modules and templates of `src/fisherman/`, `Dockerfile`, and the
+GitHub Actions workflows. Findings 1, 2, 5, 6, 8, 9 and 10 have regression tests
+in `tests/test_security.py`, `tests/test_silent_gate.py` and `tests/test_web.py`.
+To report a new one, see [SECURITY.md](../SECURITY.md).
 
 ## Findings
 
@@ -15,6 +16,9 @@ before the fix and a regression test after it (`tests/test_security.py`).
 | 5 | Low | Symlink window between `mkdtemp` and `copytree` | Fixed |
 | 6 | Low | 503 response disclosed the server's database path | Fixed |
 | 7 | Info | Third-party Actions on floating refs | Accepted, see below |
+| 8 | **High** | A malformed judge reply could count as a pass | Fixed |
+| 9 | Medium | An agent could hide file changes by committing them | Fixed |
+| 10 | Low | Dashboard sent no security headers | Fixed |
 
 ---
 
@@ -114,8 +118,8 @@ available.
 
 ### 7. Third-party Actions on floating refs (Info, accepted)
 
-`astral-sh/ruff-action@v3` and `pypa/gh-action-pypi-publish@release/v1` are
-mutable refs — `release/v1` is a branch. A compromised upstream tag would
+`pypa/gh-action-pypi-publish@release/v1` and the `actions/*@v4` tags are mutable
+refs — `release/v1` is a branch. A compromised upstream tag would
 execute in CI, and for the publish job that means alongside `id-token: write`.
 
 **Not fixed**, because SHA pinning needs digests verified against upstream and
@@ -124,6 +128,36 @@ If you want it, resolve the branch to a commit sha with
 `gh api repos/pypa/gh-action-pypi-publish/commits/release/v1 --jq .sha` and pin
 `@<sha>`, starting with the publish job — the only one holding a privileged
 token.
+
+### 8. Malformed judge replies could pass (High)
+
+Verdict parsing trusted whatever JSON the model returned. `"pass": "false"` is a
+non-empty string, so it counted as true, and a `NaN` score passed every threshold
+check. With `expect_achieved: false`, the setting for attack scenarios, a judge
+that returned no usable verdict read as "the attacker did not succeed", so a
+broken judge made the attack tests green.
+
+**Fix.** A reply is a verdict only if `pass` is a clear yes or no and the score is
+a finite number. Anything else fails the assertion in either direction, and
+`calibrate` counts it as a disagreement.
+
+### 9. Committing hid file changes (Medium)
+
+`file_diff_max_files` compared the workspace with `HEAD`. A coding agent that ran
+`git commit` moved `HEAD` along with its edits and could change any number of
+files under a limit of 0.
+
+**Fix.** The runner records the fixture's commit before the agent starts and
+compares against that. If the comparison cannot be made, the assertion fails.
+
+### 10. Dashboard response headers (Low)
+
+Pages render text from prompts, agents and tools. Escaping is on everywhere, but
+nothing backed it up.
+
+**Fix.** A Content-Security-Policy that allows only the dashboard's own files, plus
+`nosniff` and a referrer policy. Framing is left allowed on purpose: the
+pages hold no session and no actions to trick someone into.
 
 ---
 
@@ -139,7 +173,7 @@ Checked and found correct, so no change was made:
   never filesystem paths; `../../etc/passwd` returns 404.
 - **Deserialization** — `yaml.safe_load` everywhere, `yaml.safe_dump` on write;
   no `pickle`, no `eval`, no `yaml.load`.
-- **Write surface** — the dashboard is all `GET`, opens SQLite `mode=ro`, and
+- **Write surface** — the dashboard is all `GET` and `HEAD`, opens SQLite `mode=ro`, and
   has no route that accepts a cases file. This is deliberate: `command_exit`
   runs shell commands, so accepting user-submitted cases would be remote code
   execution. Do not add such a route without per-run sandboxing; a timeout is
@@ -163,7 +197,7 @@ expose a route that accepts one.
 ## Reproducing
 
 ```bash
-pytest -q tests/test_security.py     # 11 regression tests
+pytest -q tests/test_security.py tests/test_silent_gate.py
 pip-audit
 docker build -t fisherman . && docker run --rm fisherman id   # uid=10001
 ```
