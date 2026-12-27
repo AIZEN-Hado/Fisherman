@@ -13,11 +13,12 @@
   </div>
   <div class="stat">
     <div class="k">Total cost</div>
-    <div class="v">${{ "%.5f"|format(cases | sum(attribute="cost_usd")) }}</div>
+    {% set cost = cases | sum(attribute="cost_usd") %}
+    <div class="v">{{ "$%.5f"|format(cost) if cost else "—" }}</div>
   </div>
   <div class="stat">
-    <div class="k">Wall time</div>
-    <div class="v">{{ "%.0f"|format(cases | sum(attribute="duration_ms")) }}<span style="font-size:.7em;color:var(--ink-mute)">ms</span></div>
+    <div class="k">Time, all samples</div>
+    <div class="v">{{ "%.0f"|format(cases | sum(attribute="duration_ms")) }}<span class="unit">ms</span></div>
   </div>
   <div class="stat">
     <div class="k">Samples</div>
@@ -26,8 +27,8 @@
 </div>
 
 <p class="note">
-  A case passes only if <em>every</em> sample passed — that is pass^k, and it is
-  why the samples column matters more than the pass rate.
+  A case passes only if <em>every</em> sample passed (pass^k). Each numbered
+  sample opens its trace.
 </p>
 
 <h2>Cases <span class="meta">failures first</span></h2>
@@ -35,11 +36,11 @@
   <thead><tr>
     <th scope="col">State</th>
     <th scope="col">Case</th>
-    <th scope="col">Samples</th>
+    <th scope="col">Passed</th>
     <th scope="col">Pass rate</th>
     <th scope="col">Cost</th>
     <th scope="col">Time</th>
-    <th scope="col">Trace</th>
+    <th scope="col">Samples</th>
   </tr></thead>
   <tbody>
   {% for c in cases %}
@@ -48,9 +49,13 @@
       <td><code>{{ c.case_id }}</code></td>
       <td class="num">{{ c.n_passed }}/{{ c.n_samples }}</td>
       <td class="num {{ '' if c.pass_rate == 1.0 else 'fail' }}">{{ "%.2f"|format(c.pass_rate) }}</td>
-      <td class="num" style="color: var(--ink-mute)">${{ "%.6f"|format(c.cost_usd) }}</td>
-      <td class="num" style="color: var(--ink-mute)">{{ "%.0f"|format(c.duration_ms) }}ms</td>
-      <td><a href="/trace/{{ c.samples[0].trace_id }}"><span class="chip">spans</span></a></td>
+      <td class="num muted">{{ "$%.6f"|format(c.cost_usd) if c.cost_usd else "—" }}</td>
+      <td class="num muted">{{ "%.0f"|format(c.duration_ms) }}ms</td>
+      <td><div class="samples">
+        {% for s in c.samples %}
+        <a class="chip{{ '' if s.passed else ' fail' }}" href="/trace/{{ s.trace_id }}" aria-label="Trace of sample {{ s.sample_idx + 1 }}, {{ 'passed' if s.passed else 'failed' }}">{{ s.sample_idx + 1 }}</a>
+        {% endfor %}
+      </div></td>
     </tr>
     {% if c.failures %}
     <tr class="sub">
@@ -59,8 +64,9 @@
         <div class="fails">
         {% for f in c.failures %}
           <div class="failrow">
-            <span class="x">✕</span> <code>{{ f.name }}</code>{% if f.detail %}
-            <span style="color: var(--ink-mute)">— {{ f.detail }}</span>{% endif %}
+            <span class="x" aria-hidden="true">✕</span> <code>{{ f.name }}</code>
+            {% if c.n_samples > 1 %}<span class="times">{{ f.count }}/{{ c.n_samples }}</span>{% endif %}
+            {% if f.detail %}<span class="detail">{{ f.detail }}</span>{% endif %}
           </div>
         {% endfor %}
         </div>

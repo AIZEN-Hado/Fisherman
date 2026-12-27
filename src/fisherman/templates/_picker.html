@@ -1,0 +1,19 @@
+{# Choose any two recorded runs. A plain GET form, so it works without scripts. #}
+{% if runs | length >= 2 %}
+{% set selected = pair or (runs[1].run_id, runs[0].run_id) %}
+<form class="picker" action="/compare" method="get">
+  {% for name, caption in (("a", "Baseline (A)"), ("b", "Candidate (B)")) %}
+  <label>{{ caption }}
+    <select name="{{ name }}">
+    {% for r in runs %}
+      <option value="{{ r.run_id }}"{{ " selected" if r.run_id == selected[0 if name == "a" else 1] }}>{{ r.run_id }} · {{ r.passed }}/{{ r.total }}</option>
+    {% endfor %}
+    </select>
+  </label>
+  {% endfor %}
+  <div class="buttons">
+    <button type="submit">Gate verdict</button>
+    <button type="submit" formaction="/diff">What changed</button>
+  </div>
+</form>
+{% endif %}

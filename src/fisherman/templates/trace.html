@@ -6,7 +6,7 @@
 
 <div class="stats">
   <div class="stat"><div class="k">Spans</div><div class="v">{{ spans | length }}</div></div>
-  <div class="stat"><div class="k">Duration</div><div class="v">{{ "%.1f"|format(total_ms) }}<span style="font-size:.7em;color:var(--ink-mute)">ms</span></div></div>
+  <div class="stat"><div class="k">Duration</div><div class="v">{{ "%.1f"|format(total_ms) }}<span class="unit">ms</span></div></div>
   <div class="stat"><div class="k">Tool calls</div><div class="v">{{ spans | selectattr("tool") | list | length }}</div></div>
   <div class="stat">
     <div class="k">Errors</div>
@@ -47,7 +47,7 @@
         </div>
       </td>
       <td class="num">{{ "%.1f"|format(s.duration_ms) }}ms</td>
-      <td class="state {{ 'fail' if s.status == 'ERROR' else '' }}" style="{{ '' if s.status == 'ERROR' else 'color: var(--ink-mute)' }}">{{ s.status }}</td>
+      <td class="state {{ 'fail' if s.status == 'ERROR' else 'muted' }}">{{ "—" if s.status == "UNSET" else s.status }}</td>
     </tr>
     {% if s.attributes != "{}" %}
     <tr class="sub">

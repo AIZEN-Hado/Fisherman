@@ -17,8 +17,8 @@
   <tbody>
   {% for r in runs %}
     <tr>
-      <td class="num" style="color: var(--ink-mute)">{{ r.created_at[:16].replace("T", " ") }}</td>
-      <td><a href="/runs/{{ r.run_id }}"><code>{{ r.run_id }}</code></a></td>
+      <td class="num muted">{{ r.created_at[:16].replace("T", " ") }}</td>
+      <td><a href="/runs/{{ r.run_id | urlencode }}"><code>{{ r.run_id }}</code></a></td>
       <td><code style="color: var(--ink-dim)">{{ r.agent }}</code></td>
       <td class="num">{{ r.total }}</td>
       <td class="num {{ 'pass' if r.passed == r.total else 'fail' }}">{{ r.passed }}/{{ r.total }}</td>
@@ -32,14 +32,7 @@
 
 {% if runs | length >= 2 %}
 <h2>Compare two runs</h2>
-<p class="note">
-  Defaults to oldest against newest. Swap <code>?a=</code> and <code>?b=</code>
-  in the URL for any other pair.
-</p>
-<div class="jump">
-  <a href="/compare?a={{ runs[-1].run_id }}&amp;b={{ runs[0].run_id }}">Gate verdict <span class="arrow">→</span></a>
-  <a href="/diff?a={{ runs[-1].run_id }}&amp;b={{ runs[0].run_id }}">Trajectory diff <span class="arrow">→</span></a>
-</div>
+{% include "_picker.html" %}
 {% endif %}
 
 {% else %}

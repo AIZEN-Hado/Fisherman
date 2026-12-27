@@ -76,8 +76,8 @@
   </section>
   {% elif latest.underpowered %}
   <section class="verdict warn">
-    <strong class="tag">SUITE TOO SMALL TO GATE</strong>
-    <span class="why">{{ latest.deltas | length }} paired cases. At least {{ latest.min_flips }} one-directional flips are needed at this threshold.</span>
+    <strong class="tag">GATE CANNOT BLOCK</strong>
+    <span class="why">{{ latest.blockable }} of {{ latest.deltas | length }} cases pass at baseline. The gate needs at least {{ latest.min_flips }} before it can block.</span>
   </section>
   {% elif latest.verdict == "improvement" %}
   <section class="verdict ok"><strong class="tag">SIGNIFICANT IMPROVEMENT</strong></section>
