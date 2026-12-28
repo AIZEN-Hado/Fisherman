@@ -1,6 +1,6 @@
 # Release checklist
 
-Fisherman can be installed from a checkout and run locally with the CLI or
+Fisherman can be installed from PyPI or a checkout and run locally with the CLI or
 Docker. The [quickstart](README.md#-quickstart) exercises both a passing baseline
 and a deliberately regressed candidate without API keys.
 
@@ -18,7 +18,7 @@ and a deliberately regressed candidate without API keys.
 
 ## Public release
 
-- Follow the [publishing guide](docs/PUBLISHING.md) to configure the maintainer's
-  PyPI Trusted Publisher and release `0.4.0` as `fisherman-agent-eval`.
+- Follow the [publishing guide](docs/PUBLISHING.md) to release a new
+  version of `fisherman-agent-eval`.
 - A hosted dashboard demo is optional. The [deployment guide](docs/DEPLOY.md)
   describes how to run the read-only demo container.

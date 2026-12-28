@@ -5,14 +5,17 @@ from __future__ import annotations
 from importlib.resources import files
 from pathlib import Path
 
-SOURCE = "git+https://github.com/AIZEN-Hado/Fisherman"
+from fisherman import __version__
+
+# Pinned, so a new Fisherman release never changes a gate by itself.
+PACKAGE = f"fisherman-agent-eval=={__version__}"
 FOLDER = "agent_evals"
 
 # Each version gets its own dependencies: changing one is a change to the agent.
 _PYTHON_INSTALL = f"""\
               python -m venv "$RUNNER_TEMP/$version"
               . "$RUNNER_TEMP/$version/bin/activate"
-              pip install -q "fisherman-agent-eval @ {SOURCE}"
+              pip install -q "{PACKAGE}"
               if [ -f requirements.txt ]; then pip install -q -r requirements.txt
               elif [ -f pyproject.toml ]; then pip install -q -e .; fi"""
 _NODE_SETUP = f"""\
@@ -22,7 +25,7 @@ _NODE_SETUP = f"""\
       - name: Install Fisherman
         run: |
           python -m venv "$RUNNER_TEMP/fisherman"
-          "$RUNNER_TEMP/fisherman/bin/pip" install -q "fisherman-agent-eval @ {SOURCE}\""""
+          "$RUNNER_TEMP/fisherman/bin/pip" install -q "{PACKAGE}\""""
 _NODE_INSTALL = """\
               . "$RUNNER_TEMP/fisherman/bin/activate"
               if [ -f package-lock.json ]; then npm ci; fi"""

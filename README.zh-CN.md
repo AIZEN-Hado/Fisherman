@@ -48,13 +48,13 @@ schema、重构 agent 循环代码，同样可能让行为漂移。单元测试�
 ## 快速开始
 
 ```bash
-# 装一次，在任何项目里都能用 `fisherman` 命令，不需要先发布到 PyPI。
-pipx install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+# 装一次，在任何项目里都能用 `fisherman` 命令。
+pipx install "fisherman-agent-eval[web]"
 # 或者用 uv：
-uv tool install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+uv tool install "fisherman-agent-eval[web]"
 
 # 或者装进当前环境
-pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+pip install "fisherman-agent-eval[web]"
 
 # 或者从本地 clone 安装
 pip install -e ".[web]"   # 真实模型裁判/agent 再加 [llm]
