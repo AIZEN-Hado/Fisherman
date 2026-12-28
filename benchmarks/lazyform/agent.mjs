@@ -34,14 +34,19 @@ globalThis.fetch = async (address, options) => {
   });
   const body = await reply.text();
   if (!reply.ok) throw new Error(`The model answered ${reply.status}: ${body.slice(0, 300)}`);
-  const used = JSON.parse(body).usage;
+  const { choices: [{ message: { content }, finish_reason }], usage: used } = JSON.parse(body);
   usage.push({ model, input_tokens: used.prompt_tokens, output_tokens: used.completion_tokens });
-  return new Response(body, { headers: { 'Content-Type': 'application/json' } });
+  // Both versions ask for a streamed reply, and 1.5 reads nothing else
+  const stream = `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason }] })}\n\ndata: [DONE]\n\n`;
+  // A reply the app cannot read would be replaced by its offline draft without a word
+  const read = readStream(stream);
+  if ((read.text ?? read) !== content) throw new Error('This version of LazyForm cannot read the reply');
+  return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
 };
 
 const { train } = await load('extension/story/net.js');
 const { draft, examples } = await load('extension/story/write.js');
-const { write } = await load('extension/story/ai.js');
+const { write, readStream } = await load('extension/story/ai.js');
 const story = { ...person, answers: {} };
 story.net = await train(examples(story), story.items.map((i) => i.id));
 
