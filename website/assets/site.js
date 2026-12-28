@@ -50,3 +50,19 @@ if (school) {
     });
   }
 }
+
+// Content below the first screen fades up once as it arrives.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.remove('wait');
+      seen.unobserve(e.target);
+    }
+  }, { rootMargin: '0px 0px -8% 0px' });
+  for (const el of document.querySelectorAll('[data-rise], .steps li, .pair > div, .checks dl div, details')) {
+    if (el.getBoundingClientRect().top < innerHeight) continue;
+    el.classList.add('rise', 'wait');
+    seen.observe(el);
+  }
+}

@@ -1,12 +1,12 @@
 {% extends "_base.html" %}
-{% from "_macros.html" import install %}
+{% from "_macros.html" import install, mark %}
 {% block title %}Fisherman: catch the change that broke your agent{% endblock %}
 {% block description %}A free command-line tool that tests your AI agent before and after every change, and blocks the merge when it really got worse. Works with Python, JavaScript or any command.{% endblock %}
-{% block head %}<script src="/assets/sea.js" defer></script>{% endblock %}
-{% block backdrop %}<canvas id="sea" aria-hidden="true"></canvas>{% endblock %}
+{% block head %}<script src="/assets/hero.js" defer></script>{% endblock %}
 {% block body %}
 <section class="hero">
-  <div class="big-fish" data-sea="fish" aria-hidden="true"></div>
+  <canvas id="koi" aria-hidden="true"></canvas>
+  <div class="big-fish" aria-hidden="true"></div>
   <div class="wrap">
     <h1><span><i>Catch the</i></span> <span><i>change that</i></span> <span><i>broke your</i></span> <span><i>agent.</i></span></h1>
     <div class="hero-foot">
@@ -19,7 +19,7 @@
   </div>
 </section>
 
-<section class="tests" data-sea="tests" data-school data-view="tool" aria-labelledby="school-title">
+<section class="tests" data-school data-view="tool" aria-labelledby="school-title">
   <svg class="defs" aria-hidden="true"><symbol id="fish" viewBox="0 0 44 22"><path d="M42 3c-4 1.6-7 3.6-9.5 6C29 4.200 23.5 1.5 17 1.5 10 1.5 4.5 5.5 1.5 11 4.5 16.5 10 20.5 17 20.5c6.5 0 12-2.700 15.5-7.500 2.5 2.400 5.5 4.400 9.5 6-1.400-2.700-2-5.300-2-8s.6-5.300 2-8Z"/></symbol></svg>
   <div class="wrap">
     <div class="tests-head">
@@ -31,7 +31,7 @@
       </div>
     </div>
     <div class="school" aria-hidden="true">
-      {% for f in school %}<span class="slot" style="--x:{{ f.x }}%;--y:{{ f.y }}%;--mx:{{ f.mx }}%;--my:{{ f.my }}%" data-repeat="{{ f.repeat }}" data-prompt="{{ f.prompt }}" data-tool="{{ f.tool }}"><svg><use href="#fish"/></svg><b>{{ f.name }}</b></span>
+      {% for f in school %}<span class="slot" style="--i:{{ loop.index0 }};--x:{{ f.x }}%;--y:{{ f.y }}%;--mx:{{ f.mx }}%;--my:{{ f.my }}%" data-repeat="{{ f.repeat }}" data-prompt="{{ f.prompt }}" data-tool="{{ f.tool }}"><svg><use href="#fish"/></svg><b>{{ f.name }}</b></span>
       {% endfor %}
     </div>
     {% for key, r in results.items() %}
@@ -54,7 +54,7 @@
 
 <section class="band" id="how">
   <div class="wrap">
-    <h2 class="huge">Three commands to your first result</h2>
+    <h2 class="huge" data-rise>Three commands to your first result</h2>
     <ol class="steps">
       <li>
         <div><h3>Add it to your project</h3>
@@ -130,7 +130,7 @@ console.log(await answer(task));</pre></div>
 
 <section class="band">
   <div class="wrap checks">
-    <h2 class="huge">Check what it did, not just what it said</h2>
+    <h2 class="huge" data-rise>Check what it did, not just what it said</h2>
     <dl>
       <div><dt>What it said</dt><dd>Words that must appear, or must never appear.</dd><dd><code>output_contains</code></dd></div>
       <div><dt>What it did</dt><dd>Whether it called the right tool, and within how many turns.</dd><dd><code>tool_called</code></dd></div>
@@ -150,7 +150,7 @@ console.log(await answer(task));</pre></div>
       <p>On GitHub, the same verdict appears on each pull request.</p>
       <p><a class="button" href="/compare?a=baseline&amp;b=candidate">Open the live demo</a></p>
     </div>
-    <a class="shot" href="/compare?a=baseline&amp;b=candidate"><img src="/assets/report.webp" width="1600" height="1130" loading="lazy" alt="Fisherman report: gate would block, because 12 cases stopped passing and none started"></a>
+    <a class="shot" data-rise href="/compare?a=baseline&amp;b=candidate"><img src="/assets/report.webp" width="1600" height="1130" loading="lazy" alt="Fisherman report: gate would block, because 12 cases stopped passing and none started"></a>
   </div>
 </section>
 
@@ -170,11 +170,11 @@ console.log(await answer(task));</pre></div>
 <section class="end" id="install">
   <div class="wrap">
     <div>
-      <h2 class="huge">Try it on your agent</h2>
+      <h2 class="huge" data-rise>Try it on your agent</h2>
       {{ install("end") }}
       <p>Then run <code>fisherman init</code> in your project. <a href="/docs">Read the setup guide</a></p>
     </div>
-    <div class="big-mark" data-sea="mark" aria-hidden="true"></div>
+    <div class="big-mark" data-rise aria-hidden="true">{{ mark("logo-end") }}</div>
   </div>
 </section>
 {% endblock %}
