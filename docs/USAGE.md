@@ -141,6 +141,9 @@ instead of text. Only `output` is required:
   environment, not on the command line.
 - Start-up time counts towards `max_latency_ms`.
 
+[benchmarks/lazyform](../benchmarks/lazyform/README.md) tests a real JavaScript app
+this way.
+
 ## 2. Your eval suite
 
 `cases.yaml` is a non-empty list. Each case has a unique ID, an input and the

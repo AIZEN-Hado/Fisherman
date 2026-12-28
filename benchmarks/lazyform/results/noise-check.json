@@ -1,0 +1,342 @@
+{
+  "run_a": "v1.5.0",
+  "run_b": "v1.5.0-again",
+  "deltas": [
+    {
+      "case_id": "p1_known_01",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p1_known_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_known_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_known_04",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_known_05",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_known_06",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_known_07",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_known_08",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_reworded_01",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p1_reworded_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_reworded_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_reworded_04",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p1_unknown_01",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_unknown_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_unknown_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p1_unknown_04",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_known_01",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_known_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_known_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_known_04",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_known_05",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_known_06",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_known_07",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_known_08",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_reworded_01",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_reworded_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_reworded_03",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p2_reworded_04",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p2_unknown_01",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_unknown_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_unknown_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p2_unknown_04",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_known_01",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_known_02",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p3_known_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_known_04",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_known_05",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_known_06",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_known_07",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_known_08",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_known_09",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_reworded_01",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p3_reworded_02",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p3_reworded_03",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p3_reworded_04",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p3_unknown_01",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_unknown_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_unknown_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p3_unknown_04",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p4_known_01",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_known_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_known_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_known_04",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_known_05",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_known_06",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_known_07",
+      "rate_a": 0.6666666666666666,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_known_08",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_reworded_01",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p4_reworded_02",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p4_reworded_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_reworded_04",
+      "rate_a": 0.0,
+      "rate_b": 0.0
+    },
+    {
+      "case_id": "p4_unknown_01",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_unknown_02",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_unknown_03",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    },
+    {
+      "case_id": "p4_unknown_04",
+      "rate_a": 1.0,
+      "rate_b": 1.0
+    }
+  ],
+  "mean_diff": 0.00512820512820511,
+  "ci_low": 0.0,
+  "ci_high": 0.015384615384615385,
+  "p_value": 1.0,
+  "regression_flips": 0,
+  "improvement_flips": 1,
+  "alpha": 0.05,
+  "verdict": "no_change",
+  "blocks": false,
+  "underpowered": false,
+  "exit_code": 0
+}

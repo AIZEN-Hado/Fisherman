@@ -364,6 +364,7 @@ src/fisherman/   tracing · storage · assertions · judge · retry · calibrati
 examples/        toy + real (Kimi K3) agents, cases, scenarios, golden set
 tutorial/        5-minute walkthrough: break an agent, watch the gate catch it
 benchmarks/retail/ stateful tasks, Qwen experiment, and measured results
+benchmarks/lazyform/ two shipped versions of a real JavaScript app, compared
 tests/           offline pytest suite, no network and no API keys
 docs/diagrams/   Canvas 2D source for the README graphics
 ```
