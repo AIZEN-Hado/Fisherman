@@ -381,6 +381,6 @@ See [CHANGELOG.md](https://github.com/AIZEN-Hado/Fisherman/blob/main/CHANGELOG.m
 
 **Fisherman** · made by [AIZEN-Hado](https://github.com/AIZEN-Hado) · [MIT License](https://github.com/AIZEN-Hado/Fisherman/blob/main/LICENSE)
 
-<sub>Diagrams are drawn with the Canvas 2D API in <a href="docs/diagrams/diagrams.html"><code>docs/diagrams/diagrams.html</code></a> (re-render with <code>node docs/diagrams/render.mjs</code>).<br>If Fisherman caught a regression for you, a ⭐ helps others find it.</sub>
+<sub>Diagrams are drawn with the Canvas 2D API in <a href="https://github.com/AIZEN-Hado/Fisherman/blob/main/docs/diagrams/diagrams.html"><code>docs/diagrams/diagrams.html</code></a> (re-render with <code>node docs/diagrams/render.mjs</code>).<br>If Fisherman caught a regression for you, a ⭐ helps others find it.</sub>
 
 </div>
