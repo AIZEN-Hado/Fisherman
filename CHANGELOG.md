@@ -6,6 +6,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- `--agent-cmd` for `run` and `simulate` evaluates an agent in any language: the task
+  goes to the command's stdin and the answer comes from its stdout. A JSON reply can
+  report tool calls, turns and token usage. `--agent-timeout` limits each call.
+
 ### Changed
 
 - The public demo is pre-rendered and served entirely by Cloudflare Workers. It no

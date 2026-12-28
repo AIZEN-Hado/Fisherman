@@ -7,7 +7,7 @@ import io
 import json
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from importlib.machinery import (
     EXTENSION_SUFFIXES,
     SOURCE_SUFFIXES,
@@ -22,6 +22,7 @@ import yaml
 
 from . import __version__
 from .calibration import MIN_GOLDEN_ITEMS, load_golden, run_calibration, store_calibration
+from .command_agent import AgentCommandError, command_agent
 from .compare import DEFAULT_ALPHA, ComparisonDataError, compare_runs, validate_alpha
 from .diff import diff_runs, span_depths
 from .distill import distill_cases, parse_since, render_cases_yaml
@@ -152,6 +153,13 @@ def _load_agent(spec: str):
     return fn
 
 
+def _agent_from_args(args) -> tuple[Callable, str]:
+    """The agent callable, and the name recorded for it."""
+    if args.agent_cmd is not None:
+        return command_agent(args.agent_cmd, timeout=args.agent_timeout), args.agent_cmd
+    return _load_agent(args.agent), args.agent
+
+
 def _build_judge(args) -> Judge | None:
     backend_name = getattr(args, "judge_backend", None)
     if backend_name is None:
@@ -159,6 +167,24 @@ def _build_judge(args) -> Judge | None:
     backend = build_backend(backend_name, model=getattr(args, "judge_model", "gpt-4o-mini"))
     label = backend_name if backend_name == "stub" else f"litellm:{args.judge_model}"
     return Judge(backend, backend_name=label)
+
+
+def _add_agent_args(p: argparse.ArgumentParser, callable_help: str, stdin_help: str) -> None:
+    agent = p.add_mutually_exclusive_group(required=True)
+    agent.add_argument("--agent", help=callable_help)
+    agent.add_argument(
+        "--agent-cmd",
+        metavar="COMMAND",
+        help=f"command that runs an agent in any language: gets {stdin_help} on stdin,"
+        " prints the answer (or a JSON reply) to stdout",
+    )
+    p.add_argument(
+        "--agent-timeout",
+        type=_positive_float,
+        default=600.0,
+        metavar="SECONDS",
+        help="stop the run if one --agent-cmd call takes longer (default: 600)",
+    )
 
 
 def _add_judge_args(p: argparse.ArgumentParser, required: bool) -> None:
@@ -211,7 +237,7 @@ def _print_summary(summary, agent_spec: str, source: str) -> None:
 
 def _cmd_run(args) -> int:
     with _input_errors():
-        agent_fn = _load_agent(args.agent)
+        agent_fn, agent_name = _agent_from_args(args)
         judge = _build_judge(args)
         cases = load_cases(args.cases, judge=judge)
     storage = Storage(args.db)
@@ -232,12 +258,12 @@ def _cmd_run(args) -> int:
         total, passed = storage.run_totals(summary.run_id)
         storage.record_run(
             run_id=summary.run_id,
-            agent=args.agent,
+            agent=agent_name,
             cases_path=_merge_paths(existing["cases_path"] if existing else None, args.cases),
             total=total,
             passed=passed,
         )
-        _print_summary(summary, args.agent, f"cases={args.cases}")
+        _print_summary(summary, agent_name, f"cases={args.cases}")
         return 0 if summary.ok or args.record_only else 1
     finally:
         storage.close()
@@ -245,7 +271,7 @@ def _cmd_run(args) -> int:
 
 def _cmd_simulate(args) -> int:
     with _input_errors():
-        agent_fn = _load_agent(args.agent)
+        agent_fn, agent_name = _agent_from_args(args)
         judge = _build_judge(args)
         scenarios = load_scenarios(args.scenarios, judge=judge)
         user_backend = None if args.user_backend == "stub" else build_backend("litellm", args.user_model)
@@ -271,12 +297,12 @@ def _cmd_simulate(args) -> int:
         total, passed = storage.run_totals(summary.run_id)
         storage.record_run(
             run_id=summary.run_id,
-            agent=args.agent,
+            agent=agent_name,
             cases_path=_merge_paths(existing["cases_path"] if existing else None, args.scenarios),
             total=total,
             passed=passed,
         )
-        _print_summary(summary, args.agent, f"scenarios={args.scenarios}")
+        _print_summary(summary, agent_name, f"scenarios={args.scenarios}")
         return 0 if summary.ok or args.record_only else 1
     finally:
         storage.close()
@@ -472,6 +498,13 @@ def _positive_int(value: str) -> int:
     return n
 
 
+def _positive_float(value: str) -> float:
+    parsed = float(value)
+    if not 0 < parsed < float("inf"):
+        raise argparse.ArgumentTypeError("must be a positive number")
+    return parsed
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog="fisherman",
@@ -482,7 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     run_p = sub.add_parser("run", help="run cases against an agent and evaluate assertions")
     run_p.add_argument("--cases", required=True, help="path to cases YAML file")
-    run_p.add_argument("--agent", required=True, help="agent callable as module:attr")
+    _add_agent_args(run_p, "agent callable as module:attr", "the task as text")
     run_p.add_argument("--db", default="eval.db", help="SQLite trace DB path")
     run_p.add_argument("--samples", type=_positive_int, default=1, help="samples per case (pass^k)")
     run_p.add_argument(
@@ -504,7 +537,9 @@ def build_parser() -> argparse.ArgumentParser:
         "simulate", help="multi-turn rollout against persona-based simulated users"
     )
     sim_p.add_argument("--scenarios", required=True, help="path to scenarios YAML file")
-    sim_p.add_argument("--agent", required=True, help="agent callable as module:attr; takes message history")
+    _add_agent_args(
+        sim_p, "agent callable as module:attr; takes message history", "the messages as a JSON list"
+    )
     sim_p.add_argument("--db", default="eval.db")
     sim_p.add_argument("--samples", type=_positive_int, default=1, help="rollouts per scenario (pass^k)")
     sim_p.add_argument(
@@ -617,7 +652,7 @@ def main(argv: list[str] | None = None) -> int:
     _load_dotenv()
     try:
         return args.func(args)
-    except CLIError as e:
+    except (CLIError, AgentCommandError) as e:
         print(f"fisherman: error: {e}", file=sys.stderr)
         return 1
 

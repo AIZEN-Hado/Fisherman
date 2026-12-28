@@ -108,6 +108,14 @@ Multi-turn rollouts against personas, including adversarial ones, like a user wh
 </td>
 </tr>
 <tr>
+<td colspan="2" valign="top">
+
+### 🌐 Any language
+Point `--agent` at a Python callable, or `--agent-cmd` at any command: `--agent-cmd "node agent.mjs"`. The task goes in on stdin and the answer comes back on stdout.
+
+</td>
+</tr>
+<tr>
 <td valign="top">
 
 ### 🧑‍💻 Coding agents
