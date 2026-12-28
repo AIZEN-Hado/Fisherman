@@ -36,9 +36,32 @@ and the image's own `HEALTHCHECK` uses it. After a deploy, also check `/`,
 `/runs`, `/compare?a=baseline&b=candidate`, and `/calibration` on the deployed
 service.
 
-## Fizzmoth deployment
+## The public demo on Cloudflare
 
-The Render Docker service supplies the read-only demo. The Cloudflare Worker
-in [deploy/fizzmoth.mjs](../deploy/fizzmoth.mjs) serves the
-`fisherman.fizzmoth.dev` custom domain and forwards read requests to the
-service. Set the Worker's `FISHERMAN_ORIGIN` variable to the Render HTTPS URL.
+[fisherman.fizzmoth.dev](https://fisherman.fizzmoth.dev/) runs entirely on
+Cloudflare Workers, with no server behind it. The demo database never changes, so
+[deploy/build_site.py](../deploy/build_site.py) records the retail benchmark,
+renders every page once with the real dashboard and writes the result to `site/`.
+Cloudflare serves those files. A small [Worker](../deploy/worker.mjs) handles
+`/healthz` and picks the file for `/compare` and `/diff`, which take run IDs in
+the query. Verdicts exist only for the default `alpha`; any other value is a 404.
+
+Workers Builds deploys every push to `main` with these settings:
+
+| Setting | Value |
+| --- | --- |
+| Build command | `python3 -m venv .venv-site && .venv-site/bin/pip install -q ".[web]" httpx && .venv-site/bin/python deploy/build_site.py` |
+| Deploy command | `npx wrangler@4 deploy` |
+
+The build stops, and the live site stays as it is, if the gate no longer blocks
+the broken refund tool or any page fails to render. To try it locally:
+
+```bash
+pip install -e ".[dev]"
+python deploy/build_site.py
+npx wrangler@4 dev                                    # serves on port 8787
+python deploy/check_site.py http://127.0.0.1:8787     # in another terminal
+```
+
+This works only for a fixed database. For runs that keep changing, use
+`fisherman serve` or the container above.

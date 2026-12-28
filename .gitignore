@@ -17,3 +17,6 @@ dist/
 .coverage
 .coverage.*
 htmlcov/
+site/
+.wrangler/
+.venv-site/
