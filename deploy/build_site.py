@@ -70,6 +70,12 @@ def file_for(url: str) -> str:
     return "index.html" if parts.path == "/" else f"{parts.path[1:]}.html"
 
 
+def themed(html: str) -> str:
+    """Give the demo dashboard the product site's dark look and logo."""
+    html = html.replace("<html", '<html data-theme="dark"', 1)
+    return html.replace("</head>", '<link rel="stylesheet" href="/assets/demo.css">\n</head>', 1)
+
+
 def render(out: Path) -> int:
     from fastapi.testclient import TestClient
 
@@ -94,13 +100,13 @@ def render(out: Path) -> int:
             raise SystemExit(f"{url} answered {response.status_code}")
         target = out / file_for(url)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(response.text, encoding="utf-8")
+        target.write_text(themed(response.text), encoding="utf-8")
         links = _Links()
         links.feed(response.text)
         queue += [link.partition("#")[0] for link in links.found]
 
     missing = client.get("/no-such-page")
-    (out / "404.html").write_text(missing.text, encoding="utf-8")
+    (out / "404.html").write_text(themed(missing.text), encoding="utf-8")
     shutil.copytree(ROOT / "src/fisherman/static", out / "static")
     headers = "".join(f"  {name}: {value}\n" for name, value in SECURITY_HEADERS.items())
     (out / "_headers").write_text(f"/*\n{headers}", encoding="utf-8")
@@ -120,15 +126,15 @@ def benchmark() -> dict:
 
     # Scatter the tests over a 9 x 4 grid (6 x 6 on phones), the same way in every build.
     school = []
-    for n, case in enumerate(passed.values()):
+    for n, (name, case) in enumerate(passed.items()):
         slot = n * 23 % 36
         column, row = slot % 9, slot // 9
         school.append({
-            "x": round(column * 10.6 + (row % 2) * 4.5 + n * 7 % 4, 1),
-            "y": row * 23 + n * 5 % 9 + 2,
-            "mx": round(slot % 6 * 16 + slot // 6 % 2 * 5 + n * 7 % 3, 1),
-            "my": slot // 6 * 16 + n * 5 % 5,
-            "delay": -(n * 13 % 50) / 10,
+            "name": name,
+            "x": round(column * 11 + (row % 2) * 3 + n * 7 % 3, 1),
+            "y": row * 25 + n * 5 % 6 + 2,
+            "mx": round(slot % 6 * 16.4 + slot // 6 % 2 * 3 + n * 7 % 2, 1),
+            "my": slot // 6 * 16.5 + n * 5 % 3,
             **{key: state(case, run) for key, run in CONDITIONS.items()},
         })
     results = {}

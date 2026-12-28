@@ -1,0 +1,12 @@
+/* The product site's colours and logo, laid over the packaged dashboard. */
+:root[data-theme="dark"] {
+  --bg: #041219; --surface: #08202a; --raised: #0e2c37;
+  --ink: #e6f3ef; --ink-dim: #b3c8c7; --ink-mute: #97b0b0;
+  --line: #17404b; --line-str: #2a5b67;
+  --accent: #8fe6d8; --accent-s: #0f3a43;
+  --pass: #8fe6d8; --pass-s: #0b2f36; --fail: #ff8166; --fail-s: #33191a;
+  color-scheme: dark;
+}
+.brand { align-items: center; }
+.brand .mark { width: 28px; height: 28px; border-radius: 0; background: url(/assets/icon.svg) center / contain; transform: none; }
+.brand:hover .mark { box-shadow: none; }
