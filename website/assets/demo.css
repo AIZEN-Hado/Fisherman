@@ -1,10 +1,10 @@
 /* The product site's colours and logo, laid over the packaged dashboard. */
 :root[data-theme="dark"] {
-  --bg: #041219; --surface: #08202a; --raised: #0e2c37;
-  --ink: #e6f3ef; --ink-dim: #b3c8c7; --ink-mute: #97b0b0;
-  --line: #17404b; --line-str: #2a5b67;
-  --accent: #8fe6d8; --accent-s: #0f3a43;
-  --pass: #8fe6d8; --pass-s: #0b2f36; --fail: #ff8166; --fail-s: #33191a;
+  --bg: #070707; --surface: #111112; --raised: #212123;
+  --ink: #f8f6f4; --ink-dim: #c9c6c4; --ink-mute: #a8a5a3;
+  --line: #2c2c2f; --line-str: #47474b;
+  --accent: #f8f6f4; --accent-s: #2c2c2f;
+  --pass: #f8f6f4; --pass-s: #212123; --fail: #ff4351; --fail-s: #2a0b0f;
   color-scheme: dark;
 }
 .brand { align-items: center; }
