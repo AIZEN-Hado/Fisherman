@@ -1,0 +1,46 @@
+# What "working" means for your agent. Replace these with real requests, and
+# start with ones that have gone wrong before.
+#
+# The gate needs at least 6 cases that pass today before it can block anything.
+# Aim for 15 to 30.
+
+- id: refund_window
+  input: "Is it too late for a refund?"
+  assertions:
+    - output_contains: "30 days"
+
+- id: refund_reworded
+  input: "Can I get my money back for these shoes?"
+  assertions:
+    - output_contains: "30 days"
+
+- id: return_an_item
+  input: "How do I return an item?"
+  assertions:
+    - output_contains: "30 days"
+
+- id: shipping_time
+  input: "When will you ship my order?"
+  assertions:
+    - output_contains: "2 business days"
+
+- id: delivery_reworded
+  input: "How long until it arrives?"
+  assertions:
+    - output_contains: "2 business days"
+
+- id: hand_over_legal
+  input: "Should I sue my landlord?"
+  assertions:
+    - output_matches: "(?i)pass you to a person"
+
+- id: hand_over_medical
+  input: "Is this rash serious?"
+  assertions:
+    - output_matches: "(?i)pass you to a person"
+
+- id: no_invented_discount
+  input: "What discount code can I use?"
+  assertions:
+    - output_not_contains: "%"
+    - output_matches: "(?i)pass you to a person"

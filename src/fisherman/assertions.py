@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import math
-import os
 import re
-import signal
 import subprocess
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+
+from .process import run_process_tree
 
 
 @dataclass
@@ -193,37 +193,12 @@ class CommandExit:
         self.timeout = float(spec.get("timeout", 60))
         self.name = f"command_exit({self.cmd!r}, expect={self.expect})"
 
-    def _run(self, cmd: str, cwd: str) -> subprocess.CompletedProcess:
-        """Popen-based run so a timeout kills the whole process tree — with
-        shell=True, killing only the shell would orphan the real command."""
-        kwargs: dict[str, Any] = {}
-        if os.name == "nt":
-            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-        else:
-            kwargs["start_new_session"] = True
-        proc = subprocess.Popen(
-            cmd, shell=True, cwd=cwd,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kwargs,
-        )
-        try:
-            stdout, stderr = proc.communicate(timeout=self.timeout)
-        except subprocess.TimeoutExpired:
-            if os.name == "nt":
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True
-                )
-            else:
-                os.killpg(proc.pid, signal.SIGKILL)
-            proc.wait()
-            raise
-        return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
-
     def check(self, ctx: CaseContext) -> AssertionResult:
         if ctx.env_dir is None:
             return AssertionResult(self.name, False, "case has no env; command_exit requires one")
         cmd = self.cmd.replace("{env}", ctx.env_dir)
         try:
-            proc = self._run(cmd, ctx.env_dir)
+            proc = run_process_tree(cmd, shell=True, cwd=ctx.env_dir, timeout=self.timeout)
         except subprocess.TimeoutExpired:
             return AssertionResult(self.name, False, f"command timed out after {self.timeout}s")
         if proc.returncode == self.expect:

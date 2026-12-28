@@ -1,0 +1,12 @@
+"""The agent under test. Replace the body of `agent` with a call to yours."""
+
+
+def agent(task: str) -> str:
+    # from my_app import answer
+    # return answer(task)
+    task = task.lower()
+    if "refund" in task or "return" in task or "money back" in task:
+        return "You can return an item within 30 days of delivery for a full refund."
+    if "ship" in task or "deliver" in task or "arrive" in task:
+        return "Orders ship within 2 business days."
+    return "I can't help with that, so I'll pass you to a person."

@@ -8,7 +8,7 @@
 | **Database** | none — SQLite is built in and the file is created for you |
 | **API keys** | none, unless you want the LLM judge or a real-model agent |
 | **Network** | none for rule assertions; only for real-model calls |
-| **Your agent** | one Python callable. No base class, no framework, no SDK |
+| **Your agent** | one Python callable, or a command in any language. No base class, no framework, no SDK |
 | **Optional** | `[llm]` for a real judge · `[web]` for the dashboard |
 
 Nothing else. The deterministic assertion layer runs fully offline, which is why
@@ -20,6 +20,19 @@ python -m venv .venv
 pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
 fisherman --version
 ```
+
+## Start in your own project
+
+```bash
+cd my-project
+fisherman init
+```
+
+This adds a stand-in agent and eight example cases in `agent_evals/`, and a GitHub
+workflow that compares every pull request with its target branch. They work as
+written, for a Python or a JavaScript agent. Then call your own agent from
+`agent_evals/agent.py` (or `agent.mjs`) and replace the cases with real requests.
+Existing files are never overwritten.
 
 ## The loop
 
@@ -37,7 +50,9 @@ k times and compares *rates*, not outcomes.
 
 ## 1. Your agent
 
-Any callable. That's the whole contract.
+Any Python callable, or any command. That's the whole contract. For JavaScript,
+Go, a shell script or anything else, see
+[agents in other languages](#agents-in-other-languages).
 
 ```python
 # my_agent.py
@@ -87,6 +102,47 @@ calling `set_token_usage`. An agent that configures its own OpenTelemetry
 `TracerProvider` keeps it: Fisherman adds its exporter to the existing one. If a
 case records no span at all, for example because tracing was sampled out, the
 run stops with an error instead of judging an empty trace.
+
+### Agents in other languages
+
+Give `--agent-cmd` instead of `--agent`. Fisherman starts the command once per
+sample, writes the task to its stdin and reads the answer from its stdout:
+
+```js
+// agent.mjs
+import fs from 'node:fs';
+import { answer } from './src/agent.js';
+
+console.log(await answer(fs.readFileSync(0, 'utf8')));
+```
+
+```bash
+fisherman run --cases cases.yaml --agent-cmd "node agent.mjs" --run-id baseline
+```
+
+To use `tool_called`, `max_turns` or `max_cost_usd`, print one JSON object
+instead of text. Only `output` is required:
+
+```json
+{"output": "Your order has shipped.", "turns": 1, "tools": ["lookup_order"],
+ "usage": {"model": "gpt-4o-mini", "input_tokens": 1200, "output_tokens": 300}}
+```
+
+`usage` can also be a list, with one entry per model call.
+
+- Log to stderr. Everything on stdout is the answer.
+- A non-zero exit, no output, an invalid reply or a call longer than
+  `--agent-timeout` (600 seconds) stops the run. A crashed agent must not pass a
+  "never says X" case.
+- A case with an `env` fixture passes the workspace path in `FISHERMAN_ENV_DIR`.
+- `simulate` sends the conversation as a JSON list of `{"role", "content"}`.
+- The command runs without a shell, so pipes and `$VARIABLES` are not expanded.
+  It is stored with the run and shown on the dashboard: keep keys in the
+  environment, not on the command line.
+- Start-up time counts towards `max_latency_ms`.
+
+[benchmarks/lazyform](../benchmarks/lazyform/README.md) tests a real JavaScript app
+this way.
 
 ## 2. Your eval suite
 
@@ -337,7 +393,11 @@ no usage recorded; if a path really makes no model call, record zero tokens.
 
 ## Wire it into CI
 
-`.github/workflows/fisherman.yml` ships working. On every PR it checks out the
+`fisherman init` writes the workflow for you. It takes the suite from the target
+branch, so a pull request cannot pass by weakening it, and installs each version's
+own dependencies. To block merges, make `regression-gate` a required check.
+
+This repository's own `.github/workflows/fisherman.yml` works the same way. On every PR it checks out the
 target branch as `baseline`, runs your PR as `candidate` into one database,
 always prints the trajectory diff, and fails the job on exit 1 or 2.
 
@@ -354,6 +414,7 @@ always prints the trajectory diff, and fails the job on exit 1 or 2.
 
 | Command | Purpose | Exit codes |
 |---|---|---|
+| `init` | Add a starter suite and CI gate | 0 · 1 cannot write |
 | `run` | Run cases, check assertions | 0 pass · 1 any case failed |
 | `simulate` | Multi-turn persona rollouts | 0 pass · 1 any scenario failed |
 | `compare` | **The gate** — McNemar + bootstrap | 0 ok · 1 incomplete or mismatched runs · **2 regression** |

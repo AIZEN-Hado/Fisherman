@@ -108,6 +108,14 @@ Multi-turn rollouts against personas, including adversarial ones, like a user wh
 </td>
 </tr>
 <tr>
+<td colspan="2" valign="top">
+
+### 🌐 Any language
+Point `--agent` at a Python callable, or `--agent-cmd` at any command: `--agent-cmd "node agent.mjs"`. The task goes in on stdin and the answer comes back on stdout.
+
+</td>
+</tr>
+<tr>
 <td valign="top">
 
 ### 🧑‍💻 Coding agents
@@ -200,6 +208,12 @@ pip install -e ".[web]"
 ```
 
 The distribution is `fisherman-agent-eval`. The command and Python import are both `fisherman`.
+
+**Start in your own project.** This adds a working example suite and a pull request gate for a Python or JavaScript agent, without overwriting anything:
+
+```bash
+fisherman init
+```
 
 **Run** the offline regression demo from the root of a clone. It needs no API key:
 
@@ -350,6 +364,7 @@ src/fisherman/   tracing · storage · assertions · judge · retry · calibrati
 examples/        toy + real (Kimi K3) agents, cases, scenarios, golden set
 tutorial/        5-minute walkthrough: break an agent, watch the gate catch it
 benchmarks/retail/ stateful tasks, Qwen experiment, and measured results
+benchmarks/lazyform/ two shipped versions of a real JavaScript app, compared
 tests/           offline pytest suite, no network and no API keys
 docs/diagrams/   Canvas 2D source for the README graphics
 ```
