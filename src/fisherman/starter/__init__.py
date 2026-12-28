@@ -16,7 +16,7 @@ _PYTHON_INSTALL = f"""\
               if [ -f requirements.txt ]; then pip install -q -r requirements.txt
               elif [ -f pyproject.toml ]; then pip install -q -e .; fi"""
 _NODE_SETUP = f"""\
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install Fisherman

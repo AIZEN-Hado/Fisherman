@@ -18,6 +18,7 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
+- CI also tests Python 3.14 and 3.15, and the Docker image uses Python 3.15.
 - The public demo is pre-rendered and served entirely by Cloudflare Workers. It no
   longer depends on a container host, so it has no cold starts.
 
