@@ -6,7 +6,34 @@ that the final ledger contains the exact expected entries.
 
 ## Measured results
 
-The checked-in experiment ran on an Intel Core i7-1255U with six CPU threads.
+Two models ran the same cases, prompts and seeds.
+
+### Qwen2.5-32B-Instruct
+
+Run on an NVIDIA GeForce RTX 4090.
+
+| Condition | Trials passed | All three passed | Input tokens | p50 / p95 per trial | McNemar p |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 87/108 | 29/36 | 19,185 | 51 / 82 ms | — |
+| Unchanged rerun | 87/108 | 29/36 | 19,185 | 50 / 80 ms | 1.0 |
+| Broken refund tool | 51/108 | 17/36 | 19,185 | 50 / 81 ms | 0.00049 |
+| Prompt revision | 99/108 | 33/36 | 17,781 | 50 / 80 ms | 0.344 |
+
+The tool fault failed all 12 refund cases. The gate blocked it. The seven baseline
+failures are the model's own and repeat in every trial: it does not ask for a missing
+order number (4 cases), and it tries to refund orders that were canceled, in transit or
+still processing (3 cases). The refund tool refuses those. The prompt revision fixed all
+seven and broke three others, where it asks for an order number the customer already gave.
+
+This model answers almost the same way every time, so the unchanged rerun matched
+exactly. That makes it a weaker noise check than the 1.5B rerun below.
+
+[Metrics](results/qwen-32b/summary.json) · [Raw trials](results/qwen-32b/trials.jsonl) ·
+[Failure trace](results/qwen-32b/failure.json)
+
+### Qwen2.5-1.5B-Instruct
+
+Run on an Intel Core i7-1255U with six CPU threads.
 
 | Condition | Trials passed | All three passed | Input tokens | p50 / p95 per trial | McNemar p |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -54,7 +81,7 @@ fisherman serve --db retail-demo/retail.db
 
 ## Reproduce the model experiment
 
-The experiment uses Qwen2.5-1.5B-Instruct with Q4_K_M weights and the native
+The 1.5B experiment uses Qwen2.5-1.5B-Instruct with Q4_K_M weights and the native
 llama.cpp completion endpoint. See [model.json](model.json) for the pinned
 model revision and SHA-256. The model selects an action from four legal
 codes. The Python controller performs the lookup and applies the selected
@@ -75,6 +102,10 @@ Then run the four conditions:
 ```bash
 python -m benchmarks.retail --endpoint http://127.0.0.1:8789/completion --out retail-qwen
 ```
+
+For the 32B model, download the files listed in [model-32b.json](model-32b.json), start
+the server with `--ctx-size 2048 --parallel 1 --n-gpu-layers 99`, and add
+`--model benchmarks/retail/model-32b.json`. It fits on a 24 GB GPU.
 
 The conditions are:
 
