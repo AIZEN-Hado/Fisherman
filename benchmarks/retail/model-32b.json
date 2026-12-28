@@ -1,0 +1,17 @@
+{
+  "name": "Qwen2.5-32B-Instruct Q4_K_M",
+  "repository": "Qwen/Qwen2.5-32B-Instruct-GGUF",
+  "revision": "a15e3cc10f8bbb2c0af6f8f1f34a32e3b060c09d",
+  "files": {
+    "qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf": "403434e5c845452c013661d586b97d5a53cf207462d180a07c301eafa9390d05",
+    "qwen2.5-32b-instruct-q4_k_m-00002-of-00005.gguf": "7371e5c5d717a8c20f526dbfce5d3f201dc3f02140d1c836314cd0756e02e8d7",
+    "qwen2.5-32b-instruct-q4_k_m-00003-of-00005.gguf": "f023ccc294c3bd3b2eac5b2dd40dea3aa4ca1d06c7460ead67c36386cd62e8fc",
+    "qwen2.5-32b-instruct-q4_k_m-00004-of-00005.gguf": "05fe76d941454390cd7aa0de3b342f83a1d1226a959479af85bbfae7cd93e771",
+    "qwen2.5-32b-instruct-q4_k_m-00005-of-00005.gguf": "8c2e8ecc686129c37821bd9f3b3e251e6ae80deadd3d3348f7e3e84492a63c24"
+  },
+  "runtime": "llama.cpp version: 1.2.0-dev (build 13741, commit 96585a55b)",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "context_size": 2048,
+  "parallel_slots": 1,
+  "temperature": 0.7
+}

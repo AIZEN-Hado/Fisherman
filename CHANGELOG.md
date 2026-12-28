@@ -6,6 +6,11 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- The retail benchmark also has results for Qwen2.5-32B-Instruct, and `--model` selects
+  which pinned model it records.
+
 ## [0.5.0]
 
 The first release on PyPI: `pip install fisherman-agent-eval`.

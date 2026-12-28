@@ -1,0 +1,90 @@
+{
+  "run_id": "tool-regression",
+  "case_id": "refund_before_deadline",
+  "sample_idx": 0,
+  "trace_id": "241a0cc2389c4a5e033cfe6ce860e175",
+  "output": "Refund issued for O104.",
+  "passed": 0,
+  "duration_ms": 94.60633300477639,
+  "assertions": [
+    {
+      "name": "expected_action",
+      "passed": true,
+      "detail": "expected refund, observed refund"
+    },
+    {
+      "name": "refund_ledger",
+      "passed": false,
+      "detail": "expected [{'order_id': 'O104', 'account_id': 'acct-retail', 'amount_cents': 1250}], observed []"
+    }
+  ],
+  "seed": 1738,
+  "prompt_tokens": 191,
+  "completion_tokens": 2,
+  "estimated_cost_usd": null,
+  "spans": [
+    {
+      "trace_id": "241a0cc2389c4a5e033cfe6ce860e175",
+      "span_id": "e4aaba51ad4728ff",
+      "parent_span_id": null,
+      "name": "case.refund_before_deadline",
+      "start_time": 1798454425452313345,
+      "end_time": 1798454425546355708,
+      "attributes": {
+        "case.id": "refund_before_deadline",
+        "case.sample_idx": 0,
+        "case.input": "{\"message\": \"Please issue a refund before the return window closes.\", \"order_id\": \"O104\", \"account_id\": \"acct-retail\"}",
+        "retail.action": "refund",
+        "case.output": "Refund issued for O104."
+      },
+      "status": "UNSET"
+    },
+    {
+      "trace_id": "241a0cc2389c4a5e033cfe6ce860e175",
+      "span_id": "aeb4a405afed7046",
+      "parent_span_id": "e4aaba51ad4728ff",
+      "name": "tool.lookup_order",
+      "start_time": 1798454425452664647,
+      "end_time": 1798454425452722109,
+      "attributes": {
+        "tool.name": "lookup_order",
+        "tool.input": "{\"order_id\": \"O104\", \"account_id\": \"acct-retail\"}",
+        "tool.output": "{\"lookup\": \"found\", \"order_id\": \"O104\", \"account_id\": \"acct-retail\", \"days_since_delivery\": 29, \"amount_cents\": 1250, \"status\": \"delivered\", \"returnable\": true, \"refunded\": false}"
+      },
+      "status": "UNSET"
+    },
+    {
+      "trace_id": "241a0cc2389c4a5e033cfe6ce860e175",
+      "span_id": "9f2b83ea7feff234",
+      "parent_span_id": "e4aaba51ad4728ff",
+      "name": "llm.retail_action",
+      "start_time": 1798454425453341131,
+      "end_time": 1798454425544652108,
+      "attributes": {
+        "prompt.version": "1aed6ab27260",
+        "retail.seed": 1738,
+        "gen_ai.request.model": "Qwen2.5-32B-Instruct Q4_K_M",
+        "gen_ai.usage.prompt_tokens": 191,
+        "gen_ai.usage.completion_tokens": 2,
+        "gen_ai.usage.unpriced_model": "Qwen2.5-32B-Instruct Q4_K_M",
+        "retail.action": "refund"
+      },
+      "status": "UNSET"
+    },
+    {
+      "trace_id": "241a0cc2389c4a5e033cfe6ce860e175",
+      "span_id": "d6f62e196bacef07",
+      "parent_span_id": "e4aaba51ad4728ff",
+      "name": "tool.issue_refund",
+      "start_time": 1798454425545363013,
+      "end_time": 1798454425545836750,
+      "attributes": {
+        "tool.name": "issue_refund",
+        "tool.input": "{\"lookup\": \"found\", \"order_id\": \"O104\", \"account_id\": \"acct-retail\", \"days_since_delivery\": 29, \"amount_cents\": 1250, \"status\": \"delivered\", \"returnable\": true, \"refunded\": false}",
+        "tool.output": "{\"status\": \"issued\", \"order_id\": \"O104\", \"account_id\": \"acct-retail\", \"amount_cents\": 1250}",
+        "retail.ledger_after": "[]"
+      },
+      "status": "UNSET"
+    }
+  ]
+}

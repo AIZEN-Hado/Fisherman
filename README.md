@@ -33,21 +33,22 @@ any agent change ─▶ run eval suite (baseline vs candidate) ─▶ McNemar + 
 
 A refund tool returned a success receipt without writing to the ledger.
 Fisherman caught the regression even though the agent told the customer the
-refund had been issued. The experiment used Qwen2.5-1.5B-Instruct on CPU for
+refund had been issued. The experiment used Qwen2.5-32B-Instruct for
 **36 stateful cases, three trials per case, and four conditions**.
 
 | Condition | Trials passed | Cases passing all 3 trials | Gate vs. baseline |
 | --- | ---: | ---: | --- |
-| Baseline | 53/108 | 13/36 | Reference |
-| Unchanged rerun | 53/108 | 16/36 | No significant change, p = 0.25 |
-| Broken refund tool | 18/108 | 2/36 | **Blocked, p = 0.00098** |
-| Prompt revision | 53/108 | 17/36 | No significant change, p = 0.289 |
+| Baseline | 87/108 | 29/36 | Reference |
+| Unchanged rerun | 87/108 | 29/36 | No significant change, p = 1.0 |
+| Broken refund tool | 51/108 | 17/36 | **Blocked, p = 0.0005** |
+| Prompt revision | 99/108 | 33/36 | No significant change, p = 0.344 |
 
-The broken tool reduced trial success by **32.4 percentage points** (95%
-paired bootstrap interval −48.1 to −18.5 pp). The prompt revision used 7.3%
-fewer input tokens and shifted which tasks passed, with the same total trial
-success. [Methodology and reproduction](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/README.md) ·
-[Metrics](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/results/summary.json) · [Raw trials](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/results/trials.jsonl)
+The broken tool failed all 12 refund cases, and the gate counted every one. That
+reduced trial success by **33.3 percentage points** (95% paired bootstrap interval
+−50.0 to −19.4 pp). The gate also blocked the same fault with a much weaker model,
+Qwen2.5-1.5B, whose baseline passed only 53/108.
+[Methodology and both experiments](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/README.md) ·
+[Metrics](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/results/qwen-32b/summary.json) · [Raw trials](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/results/qwen-32b/trials.jsonl)
 
 From an installed checkout, reproduce the missing refund offline:
 

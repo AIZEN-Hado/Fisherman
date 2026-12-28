@@ -24,7 +24,6 @@ from fisherman.tracing import UNPRICED_ATTR, init_tracing, prompt_version
 from .agent import ACTIONS, BASELINE_POLICY, REVISED_POLICY, make_agent, refund_entry
 
 HERE = Path(__file__).parent
-MODEL = "Qwen2.5-1.5B-Instruct Q4_K_M"
 SEED = 1729
 
 
@@ -111,6 +110,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True, help="new directory for the database and results")
     parser.add_argument("--samples", type=int, default=3, help="trials per task and run")
     parser.add_argument("--endpoint", help="llama.cpp /completion URL for the pinned Qwen model; omit for offline mode")
+    parser.add_argument("--model", type=Path, default=HERE / "model.json", help="pinned model description")
     parser.add_argument("--regression-id", default="tool-regression", help="run ID for the seeded tool failure")
     args = parser.parse_args()
     if args.samples < 1:
@@ -123,6 +123,7 @@ def main() -> None:
     data_file = HERE / "tasks.yaml"
     data = data_file.read_bytes()
     dataset = yaml.safe_load(data)
+    source = json.loads(args.model.read_text(encoding="utf-8"))
     mode = "qwen" if args.endpoint else "scripted"
     configs = {"baseline": (BASELINE_POLICY, SEED, False)}
     if args.endpoint:
@@ -135,10 +136,10 @@ def main() -> None:
     summary = {
         "started_utc": datetime.now(timezone.utc).isoformat(), "mode": mode, "samples_per_case": args.samples,
         "dataset_sha256": hashlib.sha256(data).hexdigest(), "python": platform.python_version(),
-        "model": MODEL if args.endpoint else None, "runs": {}, "comparisons": {},
+        "model": source["name"] if args.endpoint else None, "runs": {}, "comparisons": {},
     }
     if args.endpoint:
-        summary["model_source"] = json.loads((HERE / "model.json").read_text(encoding="utf-8"))
+        summary["model_source"] = source
 
     with TemporaryDirectory(prefix="fisherman-retail-fixture-") as fixture:
         cases = load_cases(dataset, Path(fixture))
@@ -147,7 +148,7 @@ def main() -> None:
             tracer = init_tracing(storage, "fisherman-retail")
             for run_id, (policy, seed, broken_tool) in configs.items():
                 print(f"Running {run_id} ({len(cases)} tasks × {args.samples} trials)", flush=True)
-                agent = make_agent(args.endpoint, MODEL, policy, seed, broken_tool)
+                agent = make_agent(args.endpoint, source["name"], policy, seed, broken_tool)
                 result = run_cases(agent, cases, storage, tracer, run_id=run_id, samples=args.samples)
                 storage.record_run(run_id, f"retail:{mode}", str(data_file.name), result.total, result.passed)
                 metrics, failure = export_trials(storage, run_id, args.out / "trials.jsonl")

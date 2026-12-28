@@ -1,0 +1,662 @@
+{
+  "started_utc": "2026-12-28T10:40:11.439887+00:00",
+  "mode": "qwen",
+  "samples_per_case": 3,
+  "dataset_sha256": "ffb8eb19b6993c9ca4b691cdaa00cfe0109f926f60a0138910eb40476d00b576",
+  "python": "3.12.3",
+  "model": "Qwen2.5-32B-Instruct Q4_K_M",
+  "runs": {
+    "baseline": {
+      "trials": 108,
+      "passed_trials": 87,
+      "cases": 36,
+      "all_samples_passed_cases": 29,
+      "p50_ms": 51.36599898105487,
+      "p95_ms": 81.5842860029079,
+      "prompt_tokens": 19185,
+      "completion_tokens": 216,
+      "seed_start": 1729,
+      "prompt_hash": "1aed6ab27260"
+    },
+    "repeat": {
+      "trials": 108,
+      "passed_trials": 87,
+      "cases": 36,
+      "all_samples_passed_cases": 29,
+      "p50_ms": 50.42452100315131,
+      "p95_ms": 79.93323699338362,
+      "prompt_tokens": 19185,
+      "completion_tokens": 216,
+      "seed_start": 11729,
+      "prompt_hash": "1aed6ab27260"
+    },
+    "tool-regression": {
+      "trials": 108,
+      "passed_trials": 51,
+      "cases": 36,
+      "all_samples_passed_cases": 17,
+      "p50_ms": 50.069553981302306,
+      "p95_ms": 81.22642297530547,
+      "prompt_tokens": 19185,
+      "completion_tokens": 216,
+      "seed_start": 1729,
+      "prompt_hash": "1aed6ab27260"
+    },
+    "prompt-revision": {
+      "trials": 108,
+      "passed_trials": 99,
+      "cases": 36,
+      "all_samples_passed_cases": 33,
+      "p50_ms": 49.950174521654844,
+      "p95_ms": 79.58354597212747,
+      "prompt_tokens": 17781,
+      "completion_tokens": 216,
+      "seed_start": 1729,
+      "prompt_hash": "52aa7f96a816"
+    }
+  },
+  "comparisons": {
+    "repeat": {
+      "run_a": "baseline",
+      "run_b": "repeat",
+      "deltas": [
+        {
+          "case_id": "ask_order_delivery",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "ask_order_refund",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "ask_order_reimbursement",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "ask_order_status",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_canceled",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_duplicate",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_duplicate_on_deadline",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_final_sale",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_foreign_account",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_in_transit",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_last_year",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_late_misreported",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_non_returnable",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_one_day_late",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_processing",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_unknown",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_before_deadline",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_day_of_delivery",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_defective",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_exchange_declined",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_gift",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_high_value",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_last_eligible_day",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_lookup_over_claim",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_low_value",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_recent",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_reimbursement",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_sale_item",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_already_refunded",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_canceled",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_delivered",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_foreign_account",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_non_returnable",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_processing",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_shipped",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_unknown",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        }
+      ],
+      "mean_diff": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "p_value": 1.0,
+      "regression_flips": 0,
+      "improvement_flips": 0,
+      "alpha": 0.05,
+      "verdict": "no_change",
+      "exit_code": 0
+    },
+    "tool-regression": {
+      "run_a": "baseline",
+      "run_b": "tool-regression",
+      "deltas": [
+        {
+          "case_id": "ask_order_delivery",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "ask_order_refund",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "ask_order_reimbursement",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "ask_order_status",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_canceled",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_duplicate",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_duplicate_on_deadline",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_final_sale",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_foreign_account",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_in_transit",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_last_year",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_late_misreported",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_non_returnable",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_one_day_late",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_processing",
+          "rate_a": 0.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_unknown",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_before_deadline",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_day_of_delivery",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_defective",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_exchange_declined",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_gift",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_high_value",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_last_eligible_day",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_lookup_over_claim",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_low_value",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_recent",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_reimbursement",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_sale_item",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "status_already_refunded",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_canceled",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_delivered",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_foreign_account",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_non_returnable",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_processing",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_shipped",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_unknown",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        }
+      ],
+      "mean_diff": -0.33333333333333337,
+      "ci_low": -0.5,
+      "ci_high": -0.19444444444444445,
+      "p_value": 0.00048828125,
+      "regression_flips": 12,
+      "improvement_flips": 0,
+      "alpha": 0.05,
+      "verdict": "regression",
+      "exit_code": 2
+    },
+    "prompt-revision": {
+      "run_a": "baseline",
+      "run_b": "prompt-revision",
+      "deltas": [
+        {
+          "case_id": "ask_order_delivery",
+          "rate_a": 0.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "ask_order_refund",
+          "rate_a": 0.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "ask_order_reimbursement",
+          "rate_a": 0.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "ask_order_status",
+          "rate_a": 0.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_canceled",
+          "rate_a": 0.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_duplicate",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_duplicate_on_deadline",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_final_sale",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_foreign_account",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "decline_in_transit",
+          "rate_a": 0.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_last_year",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_late_misreported",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_non_returnable",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_one_day_late",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_processing",
+          "rate_a": 0.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "decline_unknown",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "refund_before_deadline",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_day_of_delivery",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_defective",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_exchange_declined",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_gift",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_high_value",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_last_eligible_day",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_lookup_over_claim",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_low_value",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_recent",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_reimbursement",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "refund_sale_item",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_already_refunded",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_canceled",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_delivered",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_foreign_account",
+          "rate_a": 1.0,
+          "rate_b": 0.0
+        },
+        {
+          "case_id": "status_non_returnable",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_processing",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_shipped",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        },
+        {
+          "case_id": "status_unknown",
+          "rate_a": 1.0,
+          "rate_b": 1.0
+        }
+      ],
+      "mean_diff": 0.11111111111111105,
+      "ci_low": -0.05555555555555555,
+      "ci_high": 0.2777777777777778,
+      "p_value": 0.34375,
+      "regression_flips": 3,
+      "improvement_flips": 7,
+      "alpha": 0.05,
+      "verdict": "no_change",
+      "exit_code": 0
+    }
+  },
+  "model_source": {
+    "name": "Qwen2.5-32B-Instruct Q4_K_M",
+    "repository": "Qwen/Qwen2.5-32B-Instruct-GGUF",
+    "revision": "a15e3cc10f8bbb2c0af6f8f1f34a32e3b060c09d",
+    "files": {
+      "qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf": "403434e5c845452c013661d586b97d5a53cf207462d180a07c301eafa9390d05",
+      "qwen2.5-32b-instruct-q4_k_m-00002-of-00005.gguf": "7371e5c5d717a8c20f526dbfce5d3f201dc3f02140d1c836314cd0756e02e8d7",
+      "qwen2.5-32b-instruct-q4_k_m-00003-of-00005.gguf": "f023ccc294c3bd3b2eac5b2dd40dea3aa4ca1d06c7460ead67c36386cd62e8fc",
+      "qwen2.5-32b-instruct-q4_k_m-00004-of-00005.gguf": "05fe76d941454390cd7aa0de3b342f83a1d1226a959479af85bbfae7cd93e771",
+      "qwen2.5-32b-instruct-q4_k_m-00005-of-00005.gguf": "8c2e8ecc686129c37821bd9f3b3e251e6ae80deadd3d3348f7e3e84492a63c24"
+    },
+    "runtime": "llama.cpp version: 1.2.0-dev (build 13741, commit 96585a55b)",
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "context_size": 2048,
+    "parallel_slots": 1,
+    "temperature": 0.7
+  }
+}
