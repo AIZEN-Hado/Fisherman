@@ -27,11 +27,11 @@ python -m twine check --strict dist/*
 
 The `package` job in CI does the same on every pull request and runs the
 installed wheel outside the checkout. To repeat it by hand, install the wheel in
-a fresh virtual environment. For version `0.5.0`:
+a fresh virtual environment. For version `0.5.1`:
 
 ```bash
 python -m venv .venv-release
-.venv-release/bin/python -m pip install "dist/fisherman_agent_eval-0.5.0-py3-none-any.whl[web]"
+.venv-release/bin/python -m pip install "dist/fisherman_agent_eval-0.5.1-py3-none-any.whl[web]"
 .venv-release/bin/fisherman --version
 ```
 
@@ -46,7 +46,7 @@ and exit `2`.
    workflow `release.yml`, and environment `pypi`.
 2. Configure the `pypi` GitHub environment with the repository's release approvals.
    Merge the reviewed release commit and check that its CI passes.
-3. Tag that commit with the matching version, `v0.5.0` for this release, and
+3. Tag that commit with the matching version, `v0.5.1` for this release, and
    push the tag. [The release workflow](../.github/workflows/release.yml)
    validates the version, checks the wheel and source distribution, and
    publishes through Trusted Publishing.
