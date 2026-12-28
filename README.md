@@ -358,7 +358,7 @@ docs/diagrams/   Canvas 2D source for the README graphics
 
 ## 📜 Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). Note that **0.2.0** fixes three ways a gate could silently stop gating; borderline comparisons that blocked in 0.1.0 may now pass. The unreleased changes close more of them, and some suites that used to pass will now fail with an explanation.
+See [CHANGELOG.md](CHANGELOG.md). Note that **0.2.0** fixes three ways a gate could silently stop gating; borderline comparisons that blocked in 0.1.0 may now pass. **0.4.0** closes more of them, and some suites that used to pass will now fail with an explanation.
 
 <br>
 

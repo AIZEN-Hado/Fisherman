@@ -6,6 +6,8 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.4.0]
+
 ### Fixed — more ways a check could silently stop checking
 
 Suites that relied on any of these will now fail and say why.

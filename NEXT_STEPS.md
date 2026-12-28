@@ -19,6 +19,6 @@ and a deliberately regressed candidate without API keys.
 ## Public release
 
 - Follow the [publishing guide](docs/PUBLISHING.md) to configure the maintainer's
-  PyPI Trusted Publisher and release `0.3.0` as `fisherman-agent-eval`.
+  PyPI Trusted Publisher and release `0.4.0` as `fisherman-agent-eval`.
 - A hosted dashboard demo is optional. The [deployment guide](docs/DEPLOY.md)
   describes how to run the read-only demo container.
