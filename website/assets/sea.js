@@ -154,7 +154,7 @@
   };
 
   const step = (now) => {
-    const dt = still ? 0 : Math.max(0, Math.min(.034, (now - last) / 1000)); // the first frame can be older than `last`
+    const dt = still ? 0 : Math.max(0, Math.min(.05, (now - last) / 1000)); // the first frame can be older than `last`
     last = now; clock += dt;
     // Pick the stage nearest the middle of the screen, or let the shoal drift.
     let next = DRIFT;

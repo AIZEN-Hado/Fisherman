@@ -16,7 +16,7 @@ body { margin: 0; color: var(--foam); font: 1.0625rem/1.6 Geist, system-ui, sans
 [hidden] { display: none !important; }
 ::selection { background: var(--glow); color: var(--deep); }
 #sea { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-.wrap { max-width: 1320px; margin-inline: auto; padding-inline: clamp(1.15rem, 4.5vw, 4rem); }
+.wrap { max-width: 1600px; margin-inline: auto; padding-inline: clamp(1.15rem, 4.5vw, 4rem); }
 h1, h2, h3 { margin: 0; font-family: Mona, Geist, sans-serif; text-wrap: balance; }
 h1, .huge, .verdict strong { font-stretch: 118%; font-weight: 740; letter-spacing: -.045em; line-height: .95; }
 h1 { font-size: clamp(2.75rem, 7.4vw, 8rem); }
@@ -50,7 +50,7 @@ td code { color: var(--foam); overflow-wrap: anywhere; }
 
 .hero { position: relative; }
 .hero .wrap { position: relative; min-height: calc(100svh - 76px); display: flex; flex-direction: column; justify-content: flex-end; gap: clamp(1.5rem, 4vh, 3rem); padding-block: 2rem clamp(1.5rem, 5vh, 3.5rem); }
-.big-fish { position: absolute; left: 50%; width: min(54vw, 66rem); top: -3rem; height: 76%; }
+.big-fish { position: absolute; left: 52%; width: min(52vw, 66rem); top: -3rem; height: 76%; }
 h1 span { display: block; overflow: clip; overflow-clip-margin: .12em; padding-bottom: .08em; margin-bottom: -.08em; }
 h1 i { display: block; font-style: normal; animation: rise 1.1s var(--out) backwards; }
 h1 span:nth-child(2) i { animation-delay: .08s; } h1 span:nth-child(3) i { animation-delay: .16s; } h1 span:nth-child(4) i { animation-delay: .24s; }
