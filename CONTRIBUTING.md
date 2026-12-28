@@ -62,6 +62,7 @@ examples/         toy + real agents, cases, scenarios, golden set
 tutorial/         5-minute getting-started walkthrough
 tests/            offline pytest suite
 benchmarks/       the retail benchmark and its recorded results
+deploy/           builds the public demo for Cloudflare Workers
 docs/             USAGE, DEPLOY, PUBLISHING, SECURITY_AUDIT; history/ is archival
 ```
 

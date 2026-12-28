@@ -129,3 +129,25 @@ jobs:
           test "$(docker exec demo id -u)" = 10001
       - if: failure()
         run: docker logs demo
+
+  # The public demo, in the runtime Cloudflare uses.
+  demo-site:
+    runs-on: ubuntu-latest
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -q ".[web]" httpx
+      - run: python deploy/build_site.py
+      - name: Serve it with the Workers runtime and check every kind of page
+        shell: bash
+        run: |
+          npx -y wrangler@4 dev --local --port 8787 > wrangler.log 2>&1 &
+          curl -fsS --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/healthz
+          python deploy/check_site.py http://127.0.0.1:8787
+      - if: failure()
+        run: cat wrangler.log

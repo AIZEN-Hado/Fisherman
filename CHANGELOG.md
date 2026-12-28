@@ -6,6 +6,11 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- The public demo is pre-rendered and served entirely by Cloudflare Workers. It no
+  longer depends on a container host, so it has no cold starts.
+
 ## [0.4.0]
 
 ### Fixed — more ways a check could silently stop checking
