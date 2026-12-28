@@ -1,7 +1,7 @@
 # Read-only demo of the dashboard: the eval database is generated at build time
 # by the offline retail benchmark, so the image needs no API keys, no volume and no
 # migrations, and the running container never writes.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 WORKDIR /app
 COPY pyproject.toml README.md ./
