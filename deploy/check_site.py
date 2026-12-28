@@ -13,6 +13,7 @@ CHECKS = [
     ("GET", "/", 200, "Merge blocked"),
     ("GET", "/docs", 200, "fisherman init"),
     ("GET", "/assets/site.css", 200, "body"),
+    ("GET", "/assets/sea.js", 200, "webgl2"),
     ("GET", "/sitemap.xml", 200, "/docs"),
     ("HEAD", "/", 200, ""),
     ("GET", "/healthz", 200, '"ok"'),
