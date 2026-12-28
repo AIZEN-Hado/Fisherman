@@ -38,6 +38,10 @@ service.
 
 ## The public demo on Cloudflare
 
+The home page and `/docs` are the product site. Their source is in
+[website/](../website/), and the benchmark figures on them are filled in from the
+recorded results at build time. Every other page is the read-only demo dashboard.
+
 [fisherman.fizzmoth.dev](https://fisherman.fizzmoth.dev/) runs entirely on
 Cloudflare Workers, with no server behind it. The demo database never changes, so
 [deploy/build_site.py](../deploy/build_site.py) records the retail benchmark,

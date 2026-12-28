@@ -1,6 +1,8 @@
-"""Pre-render the read-only demo dashboard into static files.
+"""Build fisherman.fizzmoth.dev: the product site and a read-only demo dashboard.
 
     python deploy/build_site.py [output-dir]    # default: site/
+
+The product site is website/, filled in with the recorded benchmark results.
 
 The demo database never changes after it is built, so every page can be rendered
 once by the real FastAPI app and served as a file. The pages are therefore the
@@ -10,18 +12,23 @@ routes that take query parameters to their files.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from collections import defaultdict
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 PAIR_ROUTES = ("/compare", "/diff")
+ORIGIN = "https://fisherman.fizzmoth.dev"
+RESULTS = ROOT / "benchmarks/retail/results/qwen-32b"
+CONDITIONS = {"repeat": "repeat", "prompt": "prompt-revision", "tool": "tool-regression"}
 
 
 def seed(workdir: Path) -> Path:
@@ -74,11 +81,12 @@ def render(out: Path) -> int:
     storage.close()
 
     client = TestClient(app)
-    queue = ["/", *PAIR_ROUTES, *(f"{r}?a={a}&b={b}" for r in PAIR_ROUTES for a in runs for b in runs)]
+    queue = [*PAIR_ROUTES, *(f"{r}?a={a}&b={b}" for r in PAIR_ROUTES for a in runs for b in runs)]
     seen: set[str] = set()
     while queue:
         url = queue.pop()
-        if url in seen or url.startswith("/static/"):
+        # "/" is the product site here, not the dashboard's own front page.
+        if url in seen or url == "/" or url.startswith("/static/"):
             continue
         seen.add(url)
         response = client.get(url)
@@ -99,6 +107,59 @@ def render(out: Path) -> int:
     return len(seen)
 
 
+def benchmark() -> dict:
+    """Every test and verdict the home page shows, from the recorded results."""
+    passed: dict[str, dict[str, bool]] = defaultdict(lambda: defaultdict(lambda: True))
+    for line in (RESULTS / "trials.jsonl").read_text(encoding="utf-8").splitlines():
+        trial = json.loads(line)
+        passed[trial["case_id"]][trial["run_id"]] &= bool(trial["passed"])
+    summary = json.loads((RESULTS / "summary.json").read_text(encoding="utf-8"))
+
+    def state(case: dict[str, bool], run: str) -> str:
+        return {(1, 1): "ok", (0, 0): "bad", (1, 0): "lost", (0, 1): "won"}[case["baseline"], case[run]]
+
+    # Scatter the tests over a 9 x 4 grid (6 x 6 on phones), the same way in every build.
+    school = []
+    for n, case in enumerate(passed.values()):
+        slot = n * 23 % 36
+        column, row = slot % 9, slot // 9
+        school.append({
+            "x": round(column * 10.6 + (row % 2) * 4.5 + n * 7 % 4, 1),
+            "y": row * 23 + n * 5 % 9 + 2,
+            "mx": round(slot % 6 * 16 + slot // 6 % 2 * 5 + n * 7 % 3, 1),
+            "my": slot // 6 * 16 + n * 5 % 5,
+            "delay": -(n * 13 % 50) / 10,
+            **{key: state(case, run) for key, run in CONDITIONS.items()},
+        })
+    results = {}
+    for key, run in CONDITIONS.items():
+        c = summary["comparisons"][run]
+        worse, better = c["regression_flips"], c["improvement_flips"]
+        results[key] = {
+            "exit_code": c["exit_code"], "p": f"{c['p_value']:.2g}",
+            "text": f"{worse} tests stopped passing and {better} started." if worse or better
+            else "Every test gave the same result.",
+        }
+    return {"school": school, "results": results}
+
+
+def render_product_site(out: Path) -> None:
+    from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+    source = ROOT / "website"
+    env = Environment(loader=FileSystemLoader(source), autoescape=True, undefined=StrictUndefined)
+    pages = {"index.html": "/", "docs.html": "/docs"}
+    context = {"origin": ORIGIN, "repo": "https://github.com/AIZEN-Hado/Fisherman", **benchmark()}
+    for name, path in pages.items():
+        (out / name).write_text(env.get_template(name).render(path=path, **context), encoding="utf-8")
+    shutil.copytree(source / "assets", out / "assets")
+    urls = "".join(f"<url><loc>{ORIGIN}{path}</loc></url>" for path in pages.values())
+    (out / "sitemap.xml").write_text(
+        f'<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n', encoding="utf-8")
+    (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {ORIGIN}/sitemap.xml\n", encoding="utf-8")
+
+
 def main() -> None:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "site").resolve()
     if out.exists():
@@ -108,7 +169,8 @@ def main() -> None:
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         os.environ["FISHERMAN_DB"] = str(seed(Path(tmp)))
-        print(f"{render(out)} pages -> {out}")
+        print(f"{render(out)} demo pages -> {out}")
+    render_product_site(out)
 
 
 if __name__ == "__main__":

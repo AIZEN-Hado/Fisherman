@@ -1,0 +1,112 @@
+{% extends "_base.html" %}
+{% from "_macros.html" import install %}
+{% block title %}Set up Fisherman{% endblock %}
+{% block description %}Install Fisherman, connect your AI agent, write your first tests and block pull requests that make it worse.{% endblock %}
+{% block body %}
+<div class="wrap doc">
+<nav class="toc" aria-label="On this page">
+  <a href="#install">Install</a>
+  <a href="#project">Add it to a project</a>
+  <a href="#agent">Connect your agent</a>
+  <a href="#tests">Write tests</a>
+  <a href="#compare">Compare two versions</a>
+  <a href="#github">Block bad merges</a>
+  <a href="#dashboard">Open the dashboard</a>
+  <a href="#problems">Fix common problems</a>
+</nav>
+<article>
+<h1>Set up Fisherman</h1>
+<p class="lead">You can have a working check in about ten minutes. It starts with a stand-in agent, so you don't need an API key until you connect your own.</p>
+
+<h2 id="install">Install</h2>
+<p>You need Python 3.10 or newer, even if your agent is written in another language.</p>
+{{ install("docs") }}
+<p>For a Python agent, use pip inside your project's environment, so Fisherman can import your code. pipx and uv keep Fisherman separate, which suits agents in other languages.</p>
+<p>The package is called <code>fisherman-agent-eval</code>. The command is <code>fisherman</code>. Check that it works:</p>
+<pre class="copyable"><code>fisherman --version</code></pre>
+
+<h2 id="project">Add it to a project</h2>
+<p>Run this in your project folder:</p>
+<pre class="copyable"><code>fisherman init</code></pre>
+<p>It detects JavaScript from a <code>package.json</code> and uses Python otherwise. To choose, add <code>--language python</code> or <code>--language js</code>. It creates:</p>
+<table>
+  <tr><td><code>agent_evals/agent.py</code> or <code>agent.mjs</code></td><td>Where you call your agent</td></tr>
+  <tr><td><code>agent_evals/cases.yaml</code></td><td>Your tests</td></tr>
+  <tr><td><code>.github/workflows/fisherman.yml</code></td><td>The pull request check</td></tr>
+</table>
+<p>It also prints a command that runs the example tests. They should all pass.</p>
+
+<h2 id="agent">Connect your agent</h2>
+<p>In Python, return your agent's answer from <code>agent_evals/agent.py</code>:</p>
+<pre>from my_app import answer
+
+def agent(task: str) -> str:
+    return answer(task)</pre>
+<p>In any other language, read the task from stdin and print the answer. Write logs to stderr. Then use <code>--agent-cmd</code> in place of <code>--agent</code>:</p>
+<pre class="copyable"><code>fisherman run --cases agent_evals/cases.yaml --agent-cmd "node agent_evals/agent.mjs" --run-id before</code></pre>
+<p>To check tool calls, turns or cost, print JSON instead. Only <code>output</code> is required:</p>
+<pre>{"output": "Your order has shipped.", "turns": 1, "tools": ["lookup_order"],
+ "usage": {"model": "gpt-4o-mini", "input_tokens": 1200, "output_tokens": 300}}</pre>
+<p>Python agents report the same details through OpenTelemetry spans. <a href="{{ repo }}/blob/main/docs/USAGE.md#optional-instrument-for-tool-and-cost-assertions">See how to add them</a>.</p>
+
+<h2 id="tests">Write tests</h2>
+<p>Each test in <code>cases.yaml</code> needs an <code>id</code>, an <code>input</code> and at least one rule. Use real requests, and start with ones that have gone wrong.</p>
+<pre>- id: refund_window
+  input: "Is it too late for a refund?"
+  assertions:
+    - output_contains: "30 days"
+    - tool_called: lookup_order</pre>
+<div class="scroll"><table>
+  <thead><tr><th scope="col">Rule</th><th scope="col">Passes when</th></tr></thead>
+  <tr><td><code>output_contains: "text"</code></td><td>The answer includes the text</td></tr>
+  <tr><td><code>output_not_contains: "text"</code></td><td>The answer doesn't include the text</td></tr>
+  <tr><td><code>output_matches: "regex"</code></td><td>The answer matches the pattern</td></tr>
+  <tr><td><code>tool_called: name</code></td><td>The agent used that tool</td></tr>
+  <tr><td><code>max_turns: 6</code></td><td>It took no more than 6 turns</td></tr>
+  <tr><td><code>max_cost_usd: 0.01</code></td><td>It cost no more than 1 cent</td></tr>
+  <tr><td><code>max_latency_ms: 5000</code></td><td>It took no longer than 5 seconds</td></tr>
+  <tr><td><code>command_exit: {cmd: "pytest", expect: 0}</code></td><td>The command succeeds in the agent's workspace</td></tr>
+  <tr><td><code>file_diff_max_files: 1</code></td><td>The agent changed no more than 1 file</td></tr>
+</table></div>
+<p>For anything a rule can't express, use an AI judge. <a href="{{ repo }}/blob/main/docs/USAGE.md#real-models">Set up a judge model</a>, and <a href="{{ repo }}/blob/main/docs/USAGE.md#calibrate-the-judge-before-trusting-it">test it against human ratings</a> before you rely on it.</p>
+
+<h2 id="compare">Compare two versions</h2>
+<p>Run the tests, change your prompt, model or code, then run them again under another name:</p>
+<pre class="copyable"><code>fisherman run --cases agent_evals/cases.yaml --agent agent_evals.agent:agent --samples 3 --run-id before</code></pre>
+<pre class="copyable"><code>fisherman run --cases agent_evals/cases.yaml --agent agent_evals.agent:agent --samples 3 --run-id after</code></pre>
+<pre class="copyable"><code>fisherman compare before after</code></pre>
+<p><code>--samples 3</code> tries each test three times. A test counts as passing only if every try passes.</p>
+<table>
+  <thead><tr><th scope="col">Exit code</th><th scope="col">Meaning</th></tr></thead>
+  <tr><td><code>0</code></td><td>No significant drop. This isn't proof that nothing changed.</td></tr>
+  <tr><td><code>1</code></td><td>The comparison couldn't run, for example because a run is missing</td></tr>
+  <tr><td><code>2</code></td><td>Significantly worse</td></tr>
+</table>
+<p>Results are saved in <code>eval.db</code> in the current folder. Add it to your <code>.gitignore</code>.</p>
+<p>To see which steps changed, run <code>fisherman diff before after</code>.</p>
+<p class="tip"><strong>Use at least 15 tests.</strong> At least six must stop passing, with none improving, before Fisherman can block. With fewer than six passing tests, it can never block.</p>
+
+<h2 id="github">Block bad merges</h2>
+<p>Commit the files that <code>fisherman init</code> created. After they're on your main branch, each pull request is compared with it.</p>
+<ol>
+  <li>If your agent needs an API key, add it to your repository's Actions secrets and pass it in the <code>env</code> section of <code>fisherman.yml</code>.</li>
+  <li>Open a pull request and wait for <code>regression-gate</code> to run once.</li>
+  <li>In your branch protection settings, make <code>regression-gate</code> a required check.</li>
+</ol>
+<p>The tests always come from the main branch, so a pull request can't pass by deleting the ones it fails.</p>
+
+<h2 id="dashboard">Open the dashboard</h2>
+<pre class="copyable"><code>fisherman serve</code></pre>
+<p>Then open <code>http://127.0.0.1:8000</code>. If you saved your runs with <code>--db</code>, pass the same path here. The dashboard has no login, so keep it on your own machine. You can also <a href="/compare?a=baseline&amp;b=candidate">try the live demo</a>.</p>
+
+<h2 id="problems">Fix common problems</h2>
+<h3>Python can't find my agent</h3>
+<p>Run <code>fisherman</code> from the folder your import starts at. For <code>agent_evals.agent:agent</code>, that's the folder that contains <code>agent_evals</code>.</p>
+<h3>It says the gate can't block</h3>
+<p>Too few tests pass today. Add more, or fix the ones that fail.</p>
+<h3>My cost limit always fails</h3>
+<p>Fisherman doesn't know your model's price, or the agent didn't report its tokens. <a href="{{ repo }}/blob/main/docs/USAGE.md#price-your-models-or-cost-budgets-wont-work">Add a price for your model</a>.</p>
+<p class="next">For simulated customers, coding agents and every command option, read the <a href="{{ repo }}/blob/main/docs/USAGE.md">full guide on GitHub</a>.</p>
+</article>
+</div>
+{% endblock %}

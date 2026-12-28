@@ -14,7 +14,7 @@
 
 **English** · [中文](https://github.com/AIZEN-Hado/Fisherman/blob/main/README.zh-CN.md)
 
-**[Live demo](https://fisherman.fizzmoth.dev/)** &nbsp;·&nbsp; **[⚡ Quickstart](#-quickstart)** &nbsp;·&nbsp; **[🎣 Tutorial](https://github.com/AIZEN-Hado/Fisherman/blob/main/tutorial/README.md)** &nbsp;·&nbsp; **[📖 Usage](https://github.com/AIZEN-Hado/Fisherman/blob/main/docs/USAGE.md)** &nbsp;·&nbsp; **[🔒 Security](https://github.com/AIZEN-Hado/Fisherman/blob/main/docs/SECURITY_AUDIT.md)** &nbsp;·&nbsp; **[🤝 Contributing](https://github.com/AIZEN-Hado/Fisherman/blob/main/CONTRIBUTING.md)**
+**[Website](https://fisherman.fizzmoth.dev/)** &nbsp;·&nbsp; **[Live demo](https://fisherman.fizzmoth.dev/compare?a=baseline&b=candidate)** &nbsp;·&nbsp; **[⚡ Quickstart](#-quickstart)** &nbsp;·&nbsp; **[🎣 Tutorial](https://github.com/AIZEN-Hado/Fisherman/blob/main/tutorial/README.md)** &nbsp;·&nbsp; **[📖 Usage](https://github.com/AIZEN-Hado/Fisherman/blob/main/docs/USAGE.md)** &nbsp;·&nbsp; **[🔒 Security](https://github.com/AIZEN-Hado/Fisherman/blob/main/docs/SECURITY_AUDIT.md)** &nbsp;·&nbsp; **[🤝 Contributing](https://github.com/AIZEN-Hado/Fisherman/blob/main/CONTRIBUTING.md)**
 
 </div>
 
