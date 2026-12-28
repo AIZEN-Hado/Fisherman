@@ -21,6 +21,19 @@ pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fishe
 fisherman --version
 ```
 
+## Start in your own project
+
+```bash
+cd my-project
+fisherman init
+```
+
+This adds a stand-in agent and eight example cases in `agent_evals/`, and a GitHub
+workflow that compares every pull request with its target branch. They work as
+written, for a Python or a JavaScript agent. Then call your own agent from
+`agent_evals/agent.py` (or `agent.mjs`) and replace the cases with real requests.
+Existing files are never overwritten.
+
 ## The loop
 
 ```
@@ -377,7 +390,11 @@ no usage recorded; if a path really makes no model call, record zero tokens.
 
 ## Wire it into CI
 
-`.github/workflows/fisherman.yml` ships working. On every PR it checks out the
+`fisherman init` writes the workflow for you. It takes the suite from the target
+branch, so a pull request cannot pass by weakening it, and installs each version's
+own dependencies. To block merges, make `regression-gate` a required check.
+
+This repository's own `.github/workflows/fisherman.yml` works the same way. On every PR it checks out the
 target branch as `baseline`, runs your PR as `candidate` into one database,
 always prints the trajectory diff, and fails the job on exit 1 or 2.
 
@@ -394,6 +411,7 @@ always prints the trajectory diff, and fails the job on exit 1 or 2.
 
 | Command | Purpose | Exit codes |
 |---|---|---|
+| `init` | Add a starter suite and CI gate | 0 · 1 cannot write |
 | `run` | Run cases, check assertions | 0 pass · 1 any case failed |
 | `simulate` | Multi-turn persona rollouts | 0 pass · 1 any scenario failed |
 | `compare` | **The gate** — McNemar + bootstrap | 0 ok · 1 incomplete or mismatched runs · **2 regression** |

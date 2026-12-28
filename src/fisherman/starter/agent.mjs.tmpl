@@ -1,0 +1,14 @@
+// The agent under test. Replace the body of `agent` with a call to yours.
+// The task arrives on stdin and the answer goes to stdout. Log to stderr.
+import fs from 'node:fs';
+// import { answer } from '../src/agent.js';
+
+async function agent(task) {
+  // return answer(task);
+  task = task.toLowerCase();
+  if (/refund|return|money back/.test(task)) return 'You can return an item within 30 days of delivery for a full refund.';
+  if (/ship|deliver|arrive/.test(task)) return 'Orders ship within 2 business days.';
+  return "I can't help with that, so I'll pass you to a person.";
+}
+
+console.log(await agent(fs.readFileSync(0, 'utf8')));

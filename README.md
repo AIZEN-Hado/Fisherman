@@ -209,6 +209,12 @@ pip install -e ".[web]"
 
 The distribution is `fisherman-agent-eval`. The command and Python import are both `fisherman`.
 
+**Start in your own project.** This adds a working example suite and a pull request gate for a Python or JavaScript agent, without overwriting anything:
+
+```bash
+fisherman init
+```
+
 **Run** the offline regression demo from the root of a clone. It needs no API key:
 
 ```bash

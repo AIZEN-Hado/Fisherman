@@ -1,0 +1,60 @@
+# Runs the eval suite on the target branch and on the pull request, and fails
+# if the pull request made the agent significantly worse.
+# To block merges, make `regression-gate` a required check for your main branch.
+name: fisherman
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fisherman-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression-gate:
+    runs-on: ubuntu-latest
+    env:
+      SAMPLES: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+__SETUP__
+      - name: Evaluate both versions
+        shell: bash
+        # Keys your agent needs, from the repository's Actions secrets:
+        # env:
+        #   OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          # The suite comes from the target branch, so a pull request cannot
+          # pass by weakening it. New cases count once they are merged.
+          suite="$GITHUB_WORKSPACE/baseline/agent_evals/cases.yaml"
+          if [ ! -f "$suite" ]; then
+            echo "::notice::The target branch has no eval suite yet, so there is nothing to compare."
+            exit 0
+          fi
+          db="$RUNNER_TEMP/eval.db"
+          for version in baseline candidate; do
+            (
+              cd "$GITHUB_WORKSPACE/$version"
+__INSTALL__
+              fisherman run --cases "$suite" __AGENT__ \
+                --samples "$SAMPLES" --run-id "$version" --db "$db" --record-only
+            )
+          done
+          . "$RUNNER_TEMP/__VENV__/bin/activate"
+          fisherman diff baseline candidate --db "$db"
+          fisherman compare baseline candidate --db "$db" --format markdown >> "$GITHUB_STEP_SUMMARY" || true
+          fisherman compare baseline candidate --db "$db" --require-power

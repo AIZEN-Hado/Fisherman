@@ -30,6 +30,7 @@ from .judge import Judge, build_backend
 from .report import RENDERERS
 from .runner import load_cases, run_cases
 from .simulation import SimulatedUser, load_scenarios, run_scenarios
+from .starter import FOLDER, agent_option, write_starter
 from .storage import Storage
 from .tracing import init_tracing
 
@@ -233,6 +234,32 @@ def _print_summary(summary, agent_spec: str, source: str) -> None:
         f"\n{summary.passed}/{summary.total} cases passed"
         f"  (mean pass rate {summary.mean_pass_rate:.2f})"
     )
+
+
+def _cmd_init(args) -> int:
+    root = Path.cwd()
+    language = args.language or ("js" if (root / "package.json").is_file() else "python")
+    try:
+        written, kept = write_starter(root, language)
+    except OSError as e:
+        raise CLIError(f"cannot create the starter files: {e}") from e
+    for name in written:
+        print(f"created  {name}")
+    for name in kept:
+        print(f"kept     {name}  (already exists)")
+    agent_file = f"{FOLDER}/agent.{'mjs' if language == 'js' else 'py'}"
+    run = f"fisherman run --cases {FOLDER}/cases.yaml {agent_option(language)}"
+    print(
+        f"""
+Try it now. It passes, using a stand-in agent:
+  {run} --db {FOLDER}/eval.db --run-id baseline
+
+Then:
+  1. call your own agent from {agent_file}
+  2. put real requests in {FOLDER}/cases.yaml
+  3. commit. Every pull request after that is compared with its target branch"""
+    )
+    return 0
 
 
 def _cmd_run(args) -> int:
@@ -512,6 +539,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"fisherman {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    init_p = sub.add_parser("init", help="add a starter suite and CI gate to the current project")
+    init_p.add_argument(
+        "--language",
+        choices=["python", "js"],
+        help="language of the agent (default: js if there is a package.json, else python)",
+    )
+    init_p.set_defaults(func=_cmd_init)
 
     run_p = sub.add_parser("run", help="run cases against an agent and evaluate assertions")
     run_p.add_argument("--cases", required=True, help="path to cases YAML file")
