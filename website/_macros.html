@@ -1,0 +1,12 @@
+{% macro install(id) %}
+<div class="tabs install" data-tabs>
+  <div class="tablist" role="tablist" aria-label="Installer">
+    <button role="tab" id="{{ id }}-pip" aria-controls="{{ id }}-pip-p" aria-selected="true">pip</button>
+    <button role="tab" id="{{ id }}-pipx" aria-controls="{{ id }}-pipx-p" aria-selected="false" tabindex="-1">pipx</button>
+    <button role="tab" id="{{ id }}-uv" aria-controls="{{ id }}-uv-p" aria-selected="false" tabindex="-1">uv</button>
+  </div>
+  <div role="tabpanel" id="{{ id }}-pip-p" aria-labelledby="{{ id }}-pip" class="copyable"><code>pip install "fisherman-agent-eval[web]"</code></div>
+  <div role="tabpanel" id="{{ id }}-pipx-p" aria-labelledby="{{ id }}-pipx" class="copyable" hidden><code>pipx install "fisherman-agent-eval[web]"</code></div>
+  <div role="tabpanel" id="{{ id }}-uv-p" aria-labelledby="{{ id }}-uv" class="copyable" hidden><code>uv tool install "fisherman-agent-eval[web]"</code></div>
+</div>
+{% endmacro %}

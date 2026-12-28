@@ -47,7 +47,7 @@ Homepage = "https://github.com/AIZEN-Hado/Fisherman"
 Documentation = "https://github.com/AIZEN-Hado/Fisherman/blob/main/docs/USAGE.md"
 Changelog = "https://github.com/AIZEN-Hado/Fisherman/blob/main/CHANGELOG.md"
 Issues = "https://github.com/AIZEN-Hado/Fisherman/issues"
-Demo = "https://fisherman.fizzmoth.dev/"
+Website = "https://fisherman.fizzmoth.dev/"
 
 [project.scripts]
 fisherman = "fisherman.cli:main"

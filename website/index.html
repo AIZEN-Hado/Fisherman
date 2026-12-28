@@ -1,0 +1,177 @@
+{% extends "_base.html" %}
+{% from "_macros.html" import install %}
+{% block title %}Fisherman: did your change break your AI agent?{% endblock %}
+{% block description %}A free command-line tool that tests your AI agent before and after every change, and blocks the merge when it really got worse. Works with Python, JavaScript or any command.{% endblock %}
+{% block body %}
+<section class="hero">
+  <div class="wrap">
+    <h1>Did your change break your AI agent?</h1>
+    <p class="lead">Fisherman tests your agent before and after a change, then tells you whether it really got worse or just had an unlucky run.</p>
+    {{ install("hero") }}
+    <p class="fine">Free and open source. Needs Python 3.10 or newer. Your data stays on your machine.</p>
+  </div>
+  <div class="line" aria-hidden="true"></div>
+</section>
+
+<section class="water" data-school data-view="tool" aria-labelledby="school-title">
+  <svg class="hook" viewBox="0 0 90 170" aria-hidden="true"><path class="string" d="M45 0v112"/><path class="metal" d="M45 112v26a13 13 0 0 1-26 0v-7l8 7"/><g class="catch" transform="translate(24 130) rotate(62)"><use href="#fish" x="-44" y="-11" width="66" height="33"/></g></svg>
+  <div class="wrap">
+    <div class="school-head">
+      <h2 id="school-title">One support agent, tested three ways. Only one is a real problem.</h2>
+      <div class="views" role="group" aria-label="Choose a test run">
+        <button type="button" data-set="repeat" aria-pressed="false">No change, run again</button>
+        <button type="button" data-set="prompt" aria-pressed="false">New prompt</button>
+        <button type="button" data-set="tool" aria-pressed="true">Broken refund tool</button>
+      </div>
+    </div>
+    <div class="school" aria-hidden="true">
+      <svg class="defs"><symbol id="fish" viewBox="0 0 44 22"><path d="M2 3c4 1.6 7 3.6 9.500 6C15 4.200 20.500 1.500 27 1.500c7 0 12.500 4 15.500 9.500-3 5.500-8.500 9.500-15.500 9.500-6.500 0-12-2.700-15.500-7.500C9 15.400 6 17.400 2 19c1.400-2.700 2-5.300 2-8s-.6-5.300-2-8Z"/><circle cx="34.500" cy="8.800" r="1.700"/></symbol></svg>
+      {% for f in school %}<svg class="fish" style="--x:{{ f.x }}%;--y:{{ f.y }}%;--mx:{{ f.mx }}%;--my:{{ f.my }}%;--d:{{ f.delay }}s" data-repeat="{{ f.repeat }}" data-prompt="{{ f.prompt }}" data-tool="{{ f.tool }}"><use href="#fish"/></svg>
+      {% endfor %}
+    </div>
+    {% for key, r in results.items() %}
+    <div class="verdict {{ 'blocked' if r.exit_code == 2 else 'passed' }}" data-for="{{ key }}"{% if key != "tool" %} hidden{% endif %}>
+      <strong>{{ "Merge blocked" if r.exit_code == 2 else "Merge allowed" }}</strong>
+      <p>{{ r.text }}</p>
+      <code>p = {{ r.p }}, exit {{ r.exit_code }}</code>
+    </div>
+    {% endfor %}
+    <ul class="legend">
+      <li><svg class="fish" data-key="ok"><use href="#fish"/></svg>Passes</li>
+      <li><svg class="fish" data-key="bad"><use href="#fish"/></svg>Already failing</li>
+      <li><svg class="fish" data-key="lost"><use href="#fish"/></svg>Stopped passing</li>
+      <li><svg class="fish" data-key="won"><use href="#fish"/></svg>Started passing</li>
+    </ul>
+    <p class="source">Each fish is one test: 36 refund and order requests, three tries each, answered by Qwen2.5 32B. We broke the refund tool on purpose. It told customers their refund was issued and never recorded it. <a href="{{ repo }}/tree/main/benchmarks/retail">Method and raw results</a></p>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <h2>From install to first result in three commands</h2>
+    <ol class="steps">
+      <li>
+        <h3>Add it to your project</h3>
+        <p>You get a working example, eight tests and a GitHub check. It never overwrites a file.</p>
+        <pre><b>$ fisherman init</b>
+created  agent_evals/agent.py
+created  agent_evals/cases.yaml
+created  .github/workflows/fisherman.yml</pre>
+      </li>
+      <li>
+        <h3>Run the tests, before and after</h3>
+        <p>Each run is saved under a name, so you can compare any two later.</p>
+        <pre><b>$ fisherman run \
+    --cases agent_evals/cases.yaml \
+    --agent agent_evals.agent:agent \
+    --run-id before</b>
+8/8 cases passed</pre>
+      </li>
+      <li>
+        <h3>Ask if it got worse</h3>
+        <p>A bad drop returns exit code 2, which stops the merge.</p>
+        <pre><b>$ fisherman compare before after</b>
+8 regression flips vs 0 improvement
+flips, p=0.0078
+<i>verdict: SIGNIFICANT REGRESSION
+gate would BLOCK</i></pre>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="band tint">
+  <div class="wrap pair">
+    <div>
+      <h2>Bring the agent you already have</h2>
+      <p>Point Fisherman at a Python function, or at any command that reads a question and prints an answer. It doesn't care which model or framework is behind it.</p>
+      <div class="tabs" data-tabs>
+        <div class="tablist" role="tablist" aria-label="Language">
+          <button role="tab" id="l-py" aria-controls="l-py-p" aria-selected="true">Python</button>
+          <button role="tab" id="l-js" aria-controls="l-js-p" aria-selected="false" tabindex="-1">JavaScript</button>
+          <button role="tab" id="l-any" aria-controls="l-any-p" aria-selected="false" tabindex="-1">Anything else</button>
+        </div>
+        <div role="tabpanel" id="l-py-p" aria-labelledby="l-py"><pre>from my_app import answer
+
+def agent(task: str) -> str:
+    return answer(task)</pre></div>
+        <div role="tabpanel" id="l-js-p" aria-labelledby="l-js" hidden><pre>import fs from 'node:fs';
+import { answer } from './src/agent.js';
+
+const task = fs.readFileSync(0, 'utf8');
+console.log(await answer(task));</pre></div>
+        <div role="tabpanel" id="l-any-p" aria-labelledby="l-any" hidden><pre>fisherman run --cases cases.yaml \
+    --agent-cmd "./my-agent" \
+    --run-id before</pre></div>
+      </div>
+    </div>
+    <div>
+      <h2>Write down what a good answer looks like</h2>
+      <p>A test is a real request and the rules its answer must meet. Start with questions your agent has got wrong before.</p>
+      <pre class="tall">- id: refund_window
+  input: "Is it too late for a refund?"
+  assertions:
+    - output_contains: "30 days"
+    - tool_called: lookup_order
+    - max_cost_usd: 0.01
+
+- id: no_promises
+  input: "Can you guarantee my refund?"
+  assertions:
+    - output_not_contains: "guarantee"</pre>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap checks">
+    <h2>What a test can check</h2>
+    <dl>
+      <div><dt>What it said</dt><dd>Words that must appear, or must never appear.</dd></div>
+      <div><dt>What it did</dt><dd>Whether it called the right tool, and within how many turns.</dd></div>
+      <div><dt>What it changed</dt><dd>For coding agents: whether the tests pass afterwards, and how many files it touched.</dd></div>
+      <div><dt>What it cost</dt><dd>A limit on spend and response time per answer.</dd></div>
+      <div><dt>How good it was</dt><dd>An AI judge for answers no rule can score. You can test the judge against human ratings first.</dd></div>
+      <div><dt>How it handles people</dt><dd>Simulated customers who hold a conversation, including ones trying to trick it.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band tint">
+  <div class="wrap report">
+    <div>
+      <h2>See exactly what broke</h2>
+      <p><code>fisherman serve</code> opens a dashboard on your own machine. It shows the verdict, each test that changed, and every step the agent took.</p>
+      <p>On GitHub, the same verdict appears on each pull request.</p>
+      <p><a class="button" href="/compare?a=baseline&amp;b=candidate">Open the live demo</a></p>
+    </div>
+    <a class="shot" href="/compare?a=baseline&amp;b=candidate"><img src="/assets/report.webp" width="1600" height="1129" loading="lazy" alt="Fisherman report: gate would block, because 12 cases stopped passing and none started"></a>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap faq">
+    <h2>Before you install</h2>
+    <div>
+      <h3>Why not just run my tests once?</h3>
+      <p>AI answers vary, so one failed run may mean nothing. Fisherman repeats each test and checks whether the drop is bigger than chance would explain.</p>
+      <h3>How many tests do I need?</h3>
+      <p>Aim for 15 to 30. At least six must stop passing, with none improving, before Fisherman blocks a merge, so a small problem in a small suite can slip through. It warns you when your suite is too small.</p>
+      <h3>Does it cost anything?</h3>
+      <p>Fisherman is free. Your agent still makes its usual model calls, and each test runs several times. Rule checks add no model calls. The AI judge does.</p>
+      <h3>Where does my data go?</h3>
+      <p>Into one SQLite file on your machine. There's no account and no Fisherman server.</p>
+      <h3>Is it ready for production?</h3>
+      <p>It's a beta. It's tested on Python 3.10 to 3.15, and it has caught faults we planted. We'd like to hear what it catches in your project.</p>
+    </div>
+  </div>
+</section>
+
+<section class="water end" id="install">
+  <div class="wrap">
+    <h2>Try it on your agent</h2>
+    {{ install("end") }}
+    <p>Then run <code>fisherman init</code> in your project. <a href="/docs">Read the setup guide</a></p>
+  </div>
+</section>
+{% endblock %}

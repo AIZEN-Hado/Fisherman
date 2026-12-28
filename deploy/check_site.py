@@ -10,7 +10,10 @@ BASE = sys.argv[1].rstrip("/")
 BLOCK = "GATE WOULD BLOCK"
 CHECKS = [
     # method, path, expected status, text the body must hold
-    ("GET", "/", 200, "A refund"),
+    ("GET", "/", 200, "Merge blocked"),
+    ("GET", "/docs", 200, "fisherman init"),
+    ("GET", "/assets/site.css", 200, "body"),
+    ("GET", "/sitemap.xml", 200, "/docs"),
     ("HEAD", "/", 200, ""),
     ("GET", "/healthz", 200, '"ok"'),
     ("GET", "/runs", 200, "candidate"),
