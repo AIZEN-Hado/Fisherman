@@ -6,6 +6,10 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.5.0]
+
+The first release on PyPI: `pip install fisherman-agent-eval`.
+
 ### Added
 
 - `fisherman init` adds a working starter suite and a pull request gate to a Python

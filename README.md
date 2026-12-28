@@ -1,20 +1,20 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
-  <img src="docs/assets/hero-light.png" alt="Fisherman: CI for LLM agents. Catches real regressions, lets the noise swim by." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/hero-dark.png">
+  <img src="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/hero-light.png" alt="Fisherman: CI for LLM agents. Catches real regressions, lets the noise swim by." width="100%">
 </picture>
 
 <br>
 
 [![tests](https://img.shields.io/github/actions/workflow/status/AIZEN-Hado/Fisherman/tests.yml?branch=main&style=for-the-badge&label=tests&logo=githubactions&logoColor=white)](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml)
-[![Python](https://img.shields.io/badge/python-3.10_|_3.11_|_3.12_|_3.13_|_3.14_|_3.15-1d1a17?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.10_|_3.11_|_3.12_|_3.13_|_3.14_|_3.15-1d1a17?style=for-the-badge&logo=python&logoColor=white)](https://github.com/AIZEN-Hado/Fisherman/blob/main/pyproject.toml)
 [![OpenTelemetry](https://img.shields.io/badge/traces-OpenTelemetry-1d1a17?style=for-the-badge&logo=opentelemetry&logoColor=white)](#-features)
-[![License: MIT](https://img.shields.io/badge/license-MIT-b4532a?style=for-the-badge)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-b4532a?style=for-the-badge)](https://github.com/AIZEN-Hado/Fisherman/blob/main/LICENSE)
 
-**English** · [中文](README.zh-CN.md)
+**English** · [中文](https://github.com/AIZEN-Hado/Fisherman/blob/main/README.zh-CN.md)
 
-**[Live demo](https://fisherman.fizzmoth.dev/)** &nbsp;·&nbsp; **[⚡ Quickstart](#-quickstart)** &nbsp;·&nbsp; **[🎣 Tutorial](tutorial/README.md)** &nbsp;·&nbsp; **[📖 Usage](docs/USAGE.md)** &nbsp;·&nbsp; **[🔒 Security](docs/SECURITY_AUDIT.md)** &nbsp;·&nbsp; **[🤝 Contributing](CONTRIBUTING.md)**
+**[Live demo](https://fisherman.fizzmoth.dev/)** &nbsp;·&nbsp; **[⚡ Quickstart](#-quickstart)** &nbsp;·&nbsp; **[🎣 Tutorial](https://github.com/AIZEN-Hado/Fisherman/blob/main/tutorial/README.md)** &nbsp;·&nbsp; **[📖 Usage](https://github.com/AIZEN-Hado/Fisherman/blob/main/docs/USAGE.md)** &nbsp;·&nbsp; **[🔒 Security](https://github.com/AIZEN-Hado/Fisherman/blob/main/docs/SECURITY_AUDIT.md)** &nbsp;·&nbsp; **[🤝 Contributing](https://github.com/AIZEN-Hado/Fisherman/blob/main/CONTRIBUTING.md)**
 
 </div>
 
@@ -46,8 +46,8 @@ refund had been issued. The experiment used Qwen2.5-1.5B-Instruct on CPU for
 The broken tool reduced trial success by **32.4 percentage points** (95%
 paired bootstrap interval −48.1 to −18.5 pp). The prompt revision used 7.3%
 fewer input tokens and shifted which tasks passed, with the same total trial
-success. [Methodology and reproduction](benchmarks/retail/README.md) ·
-[Metrics](benchmarks/retail/results/summary.json) · [Raw trials](benchmarks/retail/results/trials.jsonl)
+success. [Methodology and reproduction](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/README.md) ·
+[Metrics](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/results/summary.json) · [Raw trials](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/results/trials.jsonl)
 
 From an installed checkout, reproduce the missing refund offline:
 
@@ -55,11 +55,11 @@ From an installed checkout, reproduce the missing refund offline:
 python -m benchmarks.retail --out retail-demo
 ```
 
-![Failed ledger assertion and tool trace showing an issued refund with an empty ledger](docs/retail-trace.png)
+![Failed ledger assertion and tool trace showing an issued refund with an empty ledger](https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/retail-trace.png)
 
 The offline dashboard shows the tool's success receipt and the empty ledger
-in the same trace. [Recorded Qwen failure](benchmarks/retail/results/failure.json) ·
-[GitHub Actions check](.github/workflows/tests.yml)
+in the same trace. [Recorded Qwen failure](https://github.com/AIZEN-Hado/Fisherman/blob/main/benchmarks/retail/results/failure.json) ·
+[GitHub Actions check](https://github.com/AIZEN-Hado/Fisherman/blob/main/.github/workflows/tests.yml)
 
 <br>
 
@@ -70,8 +70,8 @@ Fisherman replays the same tasks against both revisions to measure that
 change and exposes the individual failures behind the verdict.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pipeline-dark.png">
-  <img src="docs/assets/pipeline-light.png" alt="Any change → replay the suite (baseline vs candidate, pass^k samples) → McNemar exact test and bootstrap CI → exit 0 merge or exit 2 block" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/pipeline-dark.png">
+  <img src="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/pipeline-light.png" alt="Any change → replay the suite (baseline vs candidate, pass^k samples) → McNemar exact test and bootstrap CI → exit 0 merge or exit 2 block" width="100%">
 </picture>
 
 <br>
@@ -182,8 +182,8 @@ case exchange_instead  pass_rate 1.00 -> 0.00
 Both come from the [quickstart](#-quickstart) below, which runs offline in a few seconds.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mcnemar-dark.png">
-  <img src="docs/assets/mcnemar-light.png" alt="McNemar 2x2 table: 3 both pass, 7 regressions, 0 improvements, 0 both fail; 7 to 0 by chance has p = 0.0156" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/mcnemar-dark.png">
+  <img src="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/mcnemar-light.png" alt="McNemar 2x2 table: 3 both pass, 7 regressions, 0 improvements, 0 both fail; 7 to 0 by chance has p = 0.0156" width="100%">
 </picture>
 
 > [!NOTE]
@@ -193,16 +193,16 @@ Both come from the [quickstart](#-quickstart) below, which runs offline in a few
 
 ## ⚡ Quickstart
 
-> New here? Start with the **[5-minute tutorial](tutorial/README.md)**: break an agent on purpose and watch the tool catch it.
+> New here? Start with the **[5-minute tutorial](https://github.com/AIZEN-Hado/Fisherman/blob/main/tutorial/README.md)**: break an agent on purpose and watch the tool catch it.
 
-**Install** once, use `fisherman` in any project. No PyPI release needed.
+**Install** once, use `fisherman` in any project.
 
 ```bash
-pipx install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+pipx install "fisherman-agent-eval[web]"
 # or with uv
-uv tool install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+uv tool install "fisherman-agent-eval[web]"
 # or into the current environment
-pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+pip install "fisherman-agent-eval[web]"
 # or from a clone (add [llm] for real-model judge/agents)
 pip install -e ".[web]"
 ```
@@ -291,16 +291,16 @@ It ships in the `[web]` extra. Pick any two recorded runs to see the verdict, th
 
 <table>
 <tr>
-<td width="50%"><img src="docs/assets/dash-compare.png" alt="Regression gate page: GATE WOULD BLOCK, McNemar p 0.0156"></td>
-<td width="50%"><img src="docs/assets/dash-diff.png" alt="Trajectory diff page naming the failed assertions and the missing tool call"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/dash-compare.png" alt="Regression gate page: GATE WOULD BLOCK, McNemar p 0.0156"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/dash-diff.png" alt="Trajectory diff page naming the failed assertions and the missing tool call"></td>
 </tr>
 <tr>
 <td align="center"><sub><b>/compare</b> · the same verdict CI computes</sub></td>
 <td align="center"><sub><b>/diff</b> · where behaviour changed</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/dash-dashboard.png" alt="Home page: the recorded case of a refund that was reported but never written"></td>
-<td width="50%"><img src="docs/assets/dash-calibration.png" alt="Judge calibration page: Cohen's kappa 0.50, do not gate on this judge"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/dash-dashboard.png" alt="Home page: the recorded case of a refund that was reported but never written"></td>
+<td width="50%"><img src="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/dash-calibration.png" alt="Judge calibration page: Cohen's kappa 0.50, do not gate on this judge"></td>
 </tr>
 <tr>
 <td align="center"><sub><b>/</b> · a case study and your latest verdict</sub></td>
@@ -338,7 +338,7 @@ export FISHERMAN_PRICING=pricing.yaml
 
 ## 🚦 How the CI gate works
 
-On every PR, [the example workflow](.github/workflows/fisherman.yml) runs both
+On every PR, [the example workflow](https://github.com/AIZEN-Hado/Fisherman/blob/main/.github/workflows/fisherman.yml) runs both
 agent revisions with the same suite and fixtures from the target branch. It
 uses `--record-only` to save failed assertions as results while letting
 execution errors fail the job. `compare` requires matching case IDs and
@@ -353,8 +353,8 @@ the stub judge and need no secrets.
 ## 🗂️ What's inside
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.png">
-  <img src="docs/assets/architecture-light.png" alt="Module layers: input (cases, scenarios, golden set, your agent) → run (runner, simulation, retry, tracing) → evaluate (assertions, judge, calibration, storage) → decide and show (compare, diff, distill, web)" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/architecture-dark.png">
+  <img src="https://raw.githubusercontent.com/AIZEN-Hado/Fisherman/main/docs/assets/architecture-light.png" alt="Module layers: input (cases, scenarios, golden set, your agent) → run (runner, simulation, retry, tracing) → evaluate (assertions, judge, calibration, storage) → decide and show (compare, diff, distill, web)" width="100%">
 </picture>
 
 ```text
@@ -373,13 +373,13 @@ docs/diagrams/   Canvas 2D source for the README graphics
 
 ## 📜 Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). Note that **0.2.0** fixes three ways a gate could silently stop gating; borderline comparisons that blocked in 0.1.0 may now pass. **0.4.0** closes more of them, and some suites that used to pass will now fail with an explanation.
+See [CHANGELOG.md](https://github.com/AIZEN-Hado/Fisherman/blob/main/CHANGELOG.md). Note that **0.2.0** fixes three ways a gate could silently stop gating; borderline comparisons that blocked in 0.1.0 may now pass. **0.4.0** closes more of them, and some suites that used to pass will now fail with an explanation. **0.5.0** is the first release on PyPI.
 
 <br>
 
 <div align="center">
 
-**Fisherman** · made by [AIZEN-Hado](https://github.com/AIZEN-Hado) · [MIT License](LICENSE)
+**Fisherman** · made by [AIZEN-Hado](https://github.com/AIZEN-Hado) · [MIT License](https://github.com/AIZEN-Hado/Fisherman/blob/main/LICENSE)
 
 <sub>Diagrams are drawn with the Canvas 2D API in <a href="docs/diagrams/diagrams.html"><code>docs/diagrams/diagrams.html</code></a> (re-render with <code>node docs/diagrams/render.mjs</code>).<br>If Fisherman caught a regression for you, a ⭐ helps others find it.</sub>
 

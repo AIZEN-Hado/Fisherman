@@ -17,7 +17,7 @@ the bundled examples work with no secrets in CI.
 ```bash
 python -m venv .venv
 . .venv/bin/activate
-pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+pip install "fisherman-agent-eval[web]"
 fisherman --version
 ```
 
