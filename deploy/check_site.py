@@ -11,7 +11,7 @@ BLOCK = "GATE WOULD BLOCK"
 CHECKS = [
     # method, path, expected status, text the body must hold
     ("GET", "/", 200, "Merge blocked"),
-    ("GET", "/docs", 200, "fisherman init"),
+    ("GET", "/docs", 200, "/assets/site.css?v="),
     ("GET", "/assets/site.css", 200, "body"),
     ("GET", "/assets/hero.js", 200, "canvas"),
     ("GET", "/sitemap.xml", 200, "/docs"),

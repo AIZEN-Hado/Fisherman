@@ -12,6 +12,7 @@ routes that take query parameters to their files.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -166,6 +167,18 @@ def render_product_site(out: Path) -> None:
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {ORIGIN}/sitemap.xml\n", encoding="utf-8")
 
 
+def fingerprint(out: Path) -> None:
+    """Put a hash of each file in its address, so a cached copy never meets a newer page."""
+    def stamp(match: re.Match[str]) -> str:
+        file = out / match[0].lstrip("/")
+        return f"{match[0]}?v={hashlib.sha256(file.read_bytes()).hexdigest()[:10]}" if file.is_file() else match[0]
+
+    # Stylesheets first: their own hash has to cover the addresses inside them.
+    for page in [*out.glob("assets/*.css"), *out.rglob("*.html")]:
+        text = page.read_text(encoding="utf-8")
+        page.write_text(re.sub(r"/(?:assets|static)/[\w.-]+", stamp, text), encoding="utf-8")
+
+
 def main() -> None:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "site").resolve()
     if out.exists():
@@ -177,6 +190,7 @@ def main() -> None:
         os.environ["FISHERMAN_DB"] = str(seed(Path(tmp)))
         print(f"{render(out)} demo pages -> {out}")
     render_product_site(out)
+    fingerprint(out)
 
 
 if __name__ == "__main__":
