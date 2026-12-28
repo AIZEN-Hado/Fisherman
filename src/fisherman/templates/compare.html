@@ -10,20 +10,24 @@
   α = {{ cmp.alpha }}
 </p>
 
+{% include "_picker.html" %}
+
 {% if cmp.blocks %}
 <section class="verdict block" aria-labelledby="v">
   <strong class="tag" id="v">GATE WOULD BLOCK</strong>
   <span class="why">
-    McNemar's exact test rejects the null at α = {{ cmp.alpha }}, and mean pass
-    rate moved down. In CI this is exit code 2 and the merge stops here.
+    {{ cmp.regression_flips }} case{{ "" if cmp.regression_flips == 1 else "s" }} stopped
+    passing and {{ cmp.improvement_flips }} started. Chance alone would rarely do that
+    (p = {{ "%.4f"|format(cmp.p_value) }}, below α = {{ cmp.alpha }}). In CI this is exit
+    code 2 and the merge stops here.
   </span>
 </section>
 {% elif cmp.verdict == "improvement" %}
 <section class="verdict ok" aria-labelledby="v">
   <strong class="tag" id="v">SIGNIFICANT IMPROVEMENT</strong>
-  <span class="why">Pass rates rose by more than resampling the same agent would explain.</span>
+  <span class="why">{{ cmp.improvement_flips }} cases started passing and {{ cmp.regression_flips }} stopped, more than chance would explain.</span>
 </section>
-{% else %}
+{% elif not cmp.underpowered %}
 <section class="verdict ok" aria-labelledby="v">
   <strong class="tag" id="v">GATE WOULD PASS</strong>
   <span class="why">
@@ -35,13 +39,10 @@
 
 {% if cmp.underpowered %}
 <section class="verdict warn">
-  <strong class="tag">SUITE TOO SMALL TO GATE</strong>
+  <strong class="tag">GATE CANNOT BLOCK</strong>
   <span class="why">
-    {{ cmp.deltas | length }} case{{ "" if cmp.deltas | length == 1 else "s" }} in
-    common, but McNemar needs {{ cmp.min_flips }} one-directional flips to reach
-    p &lt; {{ cmp.alpha }}. This suite cannot block a regression at any severity —
-    even every case failing would not be significant. Add cases until you have at
-    least {{ cmp.min_flips }}.
+    {{ cmp.power_warning[0] | upper }}{{ cmp.power_warning[1:] }}
+    In CI this exits 0, or 1 with <code>--require-power</code>.
   </span>
 </section>
 {% endif %}
@@ -75,23 +76,23 @@
   pushes the real false-block rate above the stated α.
 </p>
 
-<h2>Per case <span class="meta">pass rate, A → B</span></h2>
+<h2>Per case <span class="meta">pass rate, changes first</span></h2>
 <div class="panel scroll"><table>
   <thead><tr>
     <th scope="col">Case</th>
     <th scope="col">A</th>
     <th scope="col">B</th>
     <th scope="col">Shift</th>
-    <th scope="col"></th>
+    <th scope="col">Result</th>
   </tr></thead>
   <tbody>
-  {% for d in cmp.deltas %}
+  {% for d in cmp.ranked_deltas %}
     <tr>
-      <td><code>{{ d.case_id }}</code></td>
+      <td>{% if d.changed %}<a href="/diff{{ query }}#{{ d.case_id | urlencode }}"><code>{{ d.case_id }}</code></a>{% else %}<code>{{ d.case_id }}</code>{% endif %}</td>
       <td class="num">{{ "%.2f"|format(d.rate_a) }}</td>
       <td class="num {{ 'fail' if d.rate_b < d.rate_a else ('pass' if d.rate_b > d.rate_a else '') }}">{{ "%.2f"|format(d.rate_b) }}</td>
       <td class="num {{ 'fail' if d.rate_b < d.rate_a else ('pass' if d.rate_b > d.rate_a else '') }}">
-        {{ "%+.2f"|format(d.rate_b - d.rate_a) if d.changed else "—" }}
+        {{ "%+.2f"|format(d.shift) if d.changed else "—" }}
       </td>
       <td class="state {{ 'fail' if d.rate_b < d.rate_a else ('pass' if d.rate_b > d.rate_a else '') }}">
         {% if d.rate_b < d.rate_a %}REGRESSED{% elif d.rate_b > d.rate_a %}IMPROVED{% endif %}
@@ -102,8 +103,8 @@
 </table></div>
 
 <div class="jump">
-  <a href="/diff?a={{ cmp.run_a }}&amp;b={{ cmp.run_b }}">Where behaviour changed <span class="arrow">→</span></a>
-  <a href="/runs/{{ cmp.run_b }}">Inspect {{ cmp.run_b }} <span class="arrow">→</span></a>
+  <a href="/diff{{ query }}">Where behaviour changed <span class="arrow">→</span></a>
+  <a href="/runs/{{ cmp.run_b | urlencode }}">Inspect {{ cmp.run_b }} <span class="arrow">→</span></a>
   <a href="/runs">All runs <span class="arrow">→</span></a>
 </div>
 {% endblock %}

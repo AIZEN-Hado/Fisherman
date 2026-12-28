@@ -1,0 +1,35 @@
+name: Bug report
+description: Something crashed, or a check reported the wrong result
+labels: [bug]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong?
+      options:
+        - A check or the gate passed when it should have failed
+        - A check or the gate failed when it should have passed
+        - Crash or error message
+        - Dashboard
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smallest cases file and agent that show it. Remove any private data.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From `fisherman --version` and `python --version`
+    validations:
+      required: true

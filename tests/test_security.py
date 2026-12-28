@@ -94,7 +94,7 @@ class TestEnvFixtureContainment:
         path = tmp_path / "cases" / "c.yaml"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
-            yaml.safe_dump([{"id": "t", "input": "i", "env": env_value}]),
+            yaml.safe_dump([{"id": "t", "input": "i", "env": env_value, "assertions": [{"max_turns": 1}]}]),
             encoding="utf-8",
         )
         return path

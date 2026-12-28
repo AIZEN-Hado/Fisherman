@@ -128,8 +128,32 @@ class TestCompare:
         assert "case IDs differ" in resp.text
         assert "GATE WOULD PASS" not in resp.text
 
-    def test_missing_params_is_422(self, client):
-        assert client.get("/compare").status_code == 422
+    @pytest.mark.parametrize("route", ["/compare", "/diff"])
+    def test_without_runs_opens_the_newest_pair(self, client, route):
+        resp = client.get(route, follow_redirects=False)
+        assert resp.status_code == 307
+        assert resp.headers["location"] == f"{route}?a=baseline&b=candidate"
+
+    def test_one_run_is_422(self, client):
+        assert client.get("/compare?a=baseline").status_code == 422
+
+    def test_regressions_are_listed_before_unchanged_cases(self, tmp_path, monkeypatch):
+        from fisherman import web
+
+        path = str(tmp_path / "order.db")
+        storage = Storage(path)
+        try:
+            for run_id in ("A", "B"):
+                for case_id in ("aaa_same", "zzz_broken"):
+                    storage.record_case_result(
+                        run_id=run_id, case_id=case_id, passed=run_id == "A" or case_id == "aaa_same",
+                        output="o", assertions=[], trace_id="t", duration_ms=1.0, cost_usd=0.0,
+                    )
+        finally:
+            storage.close()
+        monkeypatch.setenv(web.DB_ENV_VAR, path)
+        html = TestClient(web.app).get("/compare?a=A&b=B").text
+        assert html.index("zzz_broken") < html.index("aaa_same")
 
 
 class TestRunDetail:
@@ -246,6 +270,19 @@ class TestComparisonCache:
         assert "GATE WOULD BLOCK" not in after.text, "served a stale cached verdict"
         assert "GATE WOULD PASS" in after.text
 
+    def test_cache_sees_a_commit_that_is_still_in_the_wal(self, seeded_db):
+        """The CLI holds the database open while it records, so its commits
+        reach the main file only at a checkpoint."""
+        from fisherman import web
+
+        storage = Storage(seeded_db)
+        try:
+            before = web._db_stamp(seeded_db)
+            storage.delete_run_results("candidate", case_ids=["c1"])
+            assert web._db_stamp(seeded_db) != before
+        finally:
+            storage.close()
+
     def test_different_alpha_is_a_different_cache_entry(self, client):
         assert client.get("/compare?a=baseline&b=candidate&alpha=0.01").status_code == 200
         assert client.get("/compare?a=baseline&b=candidate&alpha=0.5").status_code == 200
@@ -289,6 +326,67 @@ class TestPageChrome:
                      "/diff?a=baseline&b=candidate", "/calibration"]:
             html = client.get(path).text
             assert "{{" not in html and "{%" not in html, f"unrendered jinja in {path}"
+
+
+class TestHttpBehaviour:
+    @pytest.mark.parametrize("path", ["/", "/runs", "/runs/baseline", "/calibration", "/healthz"])
+    def test_head_works(self, client, path):
+        """The production proxy and uptime monitors send HEAD."""
+        assert client.head(path).status_code == 200
+
+    def test_security_headers_on_every_response(self, client):
+        for path in ("/", "/runs/nope", "/static/base.css"):
+            headers = client.get(path).headers
+            assert "script-src 'self'" in headers["content-security-policy"]
+            assert headers["x-content-type-options"] == "nosniff"
+
+    def test_pages_need_no_inline_script(self, client):
+        """The policy blocks inline scripts, so a template must not add one."""
+        import re
+
+        for path in ("/", "/runs", "/compare?a=baseline&b=candidate"):
+            assert not re.search(r"<script(?![^>]*\bsrc=)|\son[a-z]+=", client.get(path).text)
+
+    def test_health_reports_a_missing_database(self, tmp_path, monkeypatch):
+        from fisherman import web
+
+        monkeypatch.setenv(web.DB_ENV_VAR, str(tmp_path / "absent.db"))
+        resp = TestClient(web.app).get("/healthz")
+        assert (resp.status_code, resp.json()) == (503, {"status": "unavailable"})
+
+    def test_malformed_query_renders_the_error_page(self, client):
+        resp = client.get("/compare?a=baseline&b=candidate&alpha=abc")
+        assert resp.status_code == 422
+        assert "<html" in resp.text and "alpha" in resp.text
+
+
+class TestAwkwardIds:
+    def test_reserved_characters_survive_every_link(self, tmp_path, monkeypatch):
+        import html
+        import re
+
+        from fisherman import web
+
+        path = str(tmp_path / "ids.db")
+        storage = Storage(path)
+        ids = ("feat/a&b=c", "feat/a#2?")
+        try:
+            for run_id in ids:
+                storage.record_case_result(
+                    run_id=run_id, case_id="c 1/x", passed=run_id == ids[0], output="o", assertions=[],
+                    trace_id="t", duration_ms=1.0, cost_usd=0.0,
+                )
+                storage.record_run(run_id, "m:a", "c.yaml", 1, 1)
+        finally:
+            storage.close()
+        monkeypatch.setenv(web.DB_ENV_VAR, path)
+        client = TestClient(web.app)
+        for page in ("/", "/runs", "/compare", "/diff"):
+            body = client.get(page).text
+            links = {html.unescape(h) for h in re.findall(r'href="(/(?:runs/|compare\?|diff\?)[^"]*)"', body)}
+            assert links, page
+            for link in links:
+                assert client.get(link).status_code == 200, f"{page} links to {link}"
 
 
 class TestErrorPages:
@@ -358,12 +456,13 @@ class TestUnderpoweredWarning:
         monkeypatch.setenv(web.DB_ENV_VAR, path)
         client = TestClient(web.app, raise_server_exceptions=False)
         html = client.get("/compare?a=A&b=B").text
-        assert "SUITE TOO SMALL TO GATE" in html
+        assert "GATE CANNOT BLOCK" in html
         assert "GATE WOULD BLOCK" not in html
+        assert "GATE WOULD PASS" not in html, "green would hide that nothing was gated"
 
     def test_adequate_suite_has_no_warning(self, client):
         html = client.get("/compare?a=baseline&b=candidate").text
-        assert "SUITE TOO SMALL TO GATE" not in html
+        assert "GATE CANNOT BLOCK" not in html
 
 
 class TestIndexShowsData:
@@ -378,7 +477,7 @@ class TestIndexShowsData:
         assert 'href="/compare?a=baseline&amp;b=candidate"' in html
 
     def test_landing_assets_are_served(self, client):
-        for name in ("landing.css", "signal.js", "geist-latin.woff2"):
+        for name in ("base.css", "landing.css", "signal.js", "geist-latin.woff2"):
             assert client.get(f"/static/{name}").status_code == 200
 
     def test_falls_back_to_explainer_when_empty(self, tmp_path, monkeypatch):

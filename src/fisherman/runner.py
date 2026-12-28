@@ -1,22 +1,29 @@
 from __future__ import annotations
 
 import inspect
+import logging
+import re
 import shutil
 import subprocess
 import tempfile
 import time
 import uuid
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import yaml
 
 from .assertions import Assertion, AssertionResult, CaseContext, FileDiffMaxFiles, build_assertions
 from .storage import Storage
-from .tracing import cost_from_spans
+from .tracing import cost_from_spans, has_cost_data, recorded_spans
+
+logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
+R = TypeVar("R")
 
 
 @dataclass
@@ -99,23 +106,44 @@ def _validate_suite_ids(case_ids: list[str], source: str) -> None:
         seen.add(case_id)
 
 
+def _entry_id(entry: Any, kind: str) -> str:
+    if not isinstance(entry, dict) or entry.get("id") in (None, ""):
+        raise ValueError(f"every {kind} must be a mapping with an `id`, got: {entry!r}")
+    return str(entry["id"])
+
+
+def _entry_assertions(entry: dict, label: str, judge, required: bool = True) -> list[Assertion]:
+    """Build a suite entry's assertions, refusing an entry that checks nothing.
+
+    A case without assertions passes whatever the agent does, and a misspelled
+    `assertions:` key looks exactly like one.
+    """
+    try:
+        assertions = build_assertions(entry.get("assertions"), judge=judge)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"{label}: {e}") from e
+    if required and not assertions:
+        raise ValueError(
+            f"{label} has no assertions, so it would pass whatever the agent does."
+            f" Add at least one under `assertions:` (found keys: {', '.join(map(str, entry))})"
+        )
+    return assertions
+
+
 def load_cases(path: str | Path, judge=None) -> list[Case]:
     path = Path(path)
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(raw, list):
-        raise ValueError(f"cases file must contain a YAML list, got {type(raw).__name__}")
+        raise ValueError(f"cases file {path} must contain a YAML list, got {type(raw).__name__}")
     base = path.resolve().parent
     cases = []
     for entry in raw:
-        env = entry.get("env")
-        cases.append(
-            Case(
-                id=entry["id"],
-                input=entry["input"],
-                assertions=build_assertions(entry.get("assertions", []), judge=judge),
-                env=_resolve_env(base, env, entry["id"]) if env else None,
-            )
-        )
+        case_id = _entry_id(entry, "case")
+        if not isinstance(entry.get("input"), str):
+            raise ValueError(f"case {case_id!r} needs a string `input`, got {entry.get('input')!r}")
+        env = _resolve_env(base, entry["env"], case_id) if entry.get("env") else None
+        assertions = _entry_assertions(entry, f"case {case_id!r}", judge)
+        cases.append(Case(id=case_id, input=entry["input"], assertions=assertions, env=env))
     _validate_suite_ids([case.id for case in cases], str(path))
     return cases
 
@@ -161,11 +189,14 @@ def _prepare_env(case: Case) -> str | None:
     # Copy into the directory mkdtemp already created (0700, owned by us).
     # Deleting it first and letting copytree recreate it left a window in which
     # another user on a shared /tmp could plant a symlink at that path.
-    env_dir = tempfile.mkdtemp(prefix=f"fisherman_{case.id}_")
+    env_dir = tempfile.mkdtemp(prefix=f"fisherman_{re.sub(r'[^A-Za-z0-9_-]', '_', case.id)[:60]}_")
     shutil.copytree(case.env, env_dir, dirs_exist_ok=True, symlinks=True)
     if any(isinstance(a, FileDiffMaxFiles) for a in case.assertions):
-        git = ["git", "-c", "user.email=fisherman@local", "-c", "user.name=fisherman"]
-        for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "fixture baseline"]):
+        # The user's own git config must not decide whether the baseline exists:
+        # commit signing or a global hook would make this commit fail.
+        git = ["git", "-c", "user.email=fisherman@local", "-c", "user.name=fisherman",
+               "-c", "commit.gpgsign=false", "-c", "core.hooksPath="]
+        for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "fixture baseline", "--allow-empty"]):
             subprocess.run(
                 git + args, cwd=env_dir, capture_output=True
             )  # best-effort; the assertion reports a missing repo
@@ -174,6 +205,28 @@ def _prepare_env(case: Case) -> str | None:
         if exclude.exists():
             exclude.write_text(exclude.read_text() + "\n__pycache__/\n", encoding="utf-8")
     return env_dir
+
+
+def _baseline_commit(env_dir: str | None) -> str | None:
+    """The fixture commit made by _prepare_env, or None when there is none."""
+    if env_dir is None or not (Path(env_dir) / ".git").exists():
+        return None
+    proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=env_dir, capture_output=True, text=True)
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def _map_samples(worker: Callable[[T], R], tasks: list[T], concurrency: int) -> list[R]:
+    """Run samples in order or on a thread pool; results always follow task order.
+
+    The workload is IO-bound (LLM calls), so threads are enough. Storage and the
+    OTel exporter are lock-guarded and span context is per-thread, so each
+    worker gets its own trace root. An error cancels the samples that have not
+    started, rather than spending quota on a run that is already lost.
+    """
+    if concurrency == 1:
+        return [worker(task) for task in tasks]
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        return list(pool.map(worker, tasks))
 
 
 def _normalize_agent_result(result: Any) -> tuple[str, int]:
@@ -198,20 +251,25 @@ def _run_sample(
     accepts_env: bool = False,
 ) -> SampleReport:
     env_dir = _prepare_env(case)
+    env_baseline = _baseline_commit(env_dir)
     try:
         t0 = time.perf_counter()
         with tracer.start_as_current_span(f"case.{case.id}") as span:
             span.set_attribute("case.id", case.id)
             span.set_attribute("case.sample_idx", sample_idx)
             span.set_attribute("case.input", case.input)
-            result = agent_fn(case.input, env_dir) if accepts_env else agent_fn(case.input)
+            try:
+                result = agent_fn(case.input, env_dir) if accepts_env else agent_fn(case.input)
+            except Exception:
+                logger.error("agent raised on case %r, sample %d; aborting the run", case.id, sample_idx)
+                raise
             output, turns = _normalize_agent_result(result)
             span.set_attribute("case.output", output)
             trace_id = f"{span.get_span_context().trace_id:032x}"
         duration_ms = (time.perf_counter() - t0) * 1000
 
         # root span ended -> all spans of this trace are exported to storage
-        spans = storage.get_spans(trace_id)
+        spans = recorded_spans(storage, trace_id)
         cost_usd, unpriced = cost_from_spans(spans)
 
         ctx = CaseContext(
@@ -223,7 +281,9 @@ def _run_sample(
             cost_usd=cost_usd,
             duration_ms=duration_ms,
             env_dir=env_dir,
+            env_baseline=env_baseline,
             unpriced_models=unpriced,
+            cost_recorded=has_cost_data(spans),
         )
         results = [a.check(ctx) for a in case.assertions]
         passed = all(r.passed for r in results)
@@ -275,37 +335,13 @@ def run_cases(
     run_id = run_id or uuid.uuid4().hex[:8]
     reports = [CaseReport(case=c) for c in cases]
 
-    tasks = [(case_idx, sample_idx) for case_idx in range(len(cases)) for sample_idx in range(samples)]
-    if concurrency == 1:
-        for case_idx, sample_idx in tasks:
-            reports[case_idx].samples.append(
-                _run_sample(
-                    agent_fn, cases[case_idx], storage, tracer, run_id, sample_idx, accepts_env
-                )
-            )
-    else:
-        # IO-bound workload (LLM calls) -> threads are enough. Storage and the
-        # OTel exporter are lock-guarded; span context is per-thread, so each
-        # worker gets its own trace root.
-        with ThreadPoolExecutor(max_workers=concurrency) as pool:
-            futures = {
-                pool.submit(
-                    _run_sample,
-                    agent_fn,
-                    cases[case_idx],
-                    storage,
-                    tracer,
-                    run_id,
-                    sample_idx,
-                    accepts_env,
-                ): (case_idx, sample_idx)
-                for case_idx, sample_idx in tasks
-            }
-            for fut in as_completed(futures):
-                case_idx, _ = futures[fut]
-                reports[case_idx].samples.append(fut.result())
-        # as_completed order is nondeterministic; reports must follow case/sample order
-        for report in reports:
-            report.samples.sort(key=lambda s: s.sample_idx)
+    tasks = [(report, sample_idx) for report in reports for sample_idx in range(samples)]
+
+    def worker(task: tuple[CaseReport, int]) -> SampleReport:
+        report, sample_idx = task
+        return _run_sample(agent_fn, report.case, storage, tracer, run_id, sample_idx, accepts_env)
+
+    for (report, _), sample in zip(tasks, _map_samples(worker, tasks, concurrency), strict=True):
+        report.samples.append(sample)
 
     return RunSummary(run_id=run_id, reports=reports, samples_per_case=samples)

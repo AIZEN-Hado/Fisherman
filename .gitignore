@@ -12,3 +12,8 @@ dist/
 *.db-shm
 .env
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/

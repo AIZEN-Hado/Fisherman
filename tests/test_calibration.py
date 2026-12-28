@@ -36,7 +36,7 @@ class TestLoadGolden:
     def test_non_list_raises(self, tmp_path):
         p = tmp_path / "g.yaml"
         p.write_text("not: a list\n", encoding="utf-8")
-        with pytest.raises(ValueError, match="must be a YAML list"):
+        with pytest.raises(ValueError, match="non-empty YAML list"):
             load_golden(p)
 
 

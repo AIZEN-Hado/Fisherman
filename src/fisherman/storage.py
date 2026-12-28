@@ -4,6 +4,7 @@ import json
 import sqlite3
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 SCHEMA = """
@@ -74,7 +75,8 @@ class Storage:
         self.read_only = read_only
         if read_only:
             self._conn = sqlite3.connect(
-                f"file:{db_path}?mode=ro", uri=True, check_same_thread=False
+                # as_uri() escapes "?", "#" and "%", which are legal in a path
+                f"{Path(db_path).absolute().as_uri()}?mode=ro", uri=True, check_same_thread=False
             )
         else:
             self._conn = sqlite3.connect(db_path, check_same_thread=False)
@@ -295,7 +297,7 @@ class Storage:
                 ),
             )
             self._conn.commit()
-            return cur.lastrowid
+            return int(cur.lastrowid or 0)
 
     def list_calibrations(self) -> list[dict[str, Any]]:
         with self._lock:

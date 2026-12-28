@@ -19,7 +19,7 @@ SQLite file written by the CLI:
 
 ```bash
 python -m pip install -e ".[web]"
-FISHERMAN_DB=eval.db python -m uvicorn fisherman.web:app --host 127.0.0.1 --port 8000
+fisherman serve --db eval.db
 ```
 
 Production traces can contain prompts, answers, and tool data. Keep dashboards
@@ -30,7 +30,9 @@ Use the seeded demo database for a public demo.
 
 Deploy the Dockerfile on a service that runs long-lived containers. The image
 serves the bundled database as a non-root user and listens on port `8080` by
-default. Set `PORT` if the platform supplies a different port. Check `/`,
+default. Set `PORT` if the platform supplies a different port. Use `/healthz`
+as the health check path: it returns `200` only when the database can be read,
+and the image's own `HEALTHCHECK` uses it. After a deploy, also check `/`,
 `/runs`, `/compare?a=baseline&b=candidate`, and `/calibration` on the deployed
 service.
 

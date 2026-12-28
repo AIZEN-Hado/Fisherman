@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,7 +28,8 @@ class CalibrationItem:
 
     @property
     def agree(self) -> bool:
-        return self.verdict.passed == self.item.label
+        """An unusable reply agrees with nobody, even when the human said fail."""
+        return self.verdict.valid and self.verdict.passed == self.item.label
 
 
 @dataclass
@@ -36,13 +37,20 @@ class CalibrationReport:
     items: list[CalibrationItem]
     metrics: dict[str, float]
 
+    @property
+    def invalid(self) -> int:
+        """Replies that held no usable verdict."""
+        return sum(1 for r in self.items if not r.verdict.valid)
+
 
 def load_golden(path: str | Path) -> list[GoldenItem]:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(raw, list):
-        raise ValueError(f"golden set must be a YAML list, got {type(raw).__name__}")
+    if not isinstance(raw, list) or not raw:
+        raise ValueError(f"golden set {path} must be a non-empty YAML list")
     items = []
     for entry in raw:
+        if not isinstance(entry, dict) or not {"id", "output", "rubric", "label"} <= entry.keys():
+            raise ValueError(f"golden item needs id, output, rubric and label, got: {entry!r}")
         label = entry["label"]
         if label not in ("pass", "fail"):
             raise ValueError(f"golden item {entry.get('id')!r}: label must be 'pass' or 'fail'")
@@ -81,15 +89,12 @@ def run_calibration(
     if concurrency == 1 or len(items) < 2:
         results = [_judge(item) for item in items]
     else:
-        results = [None] * len(items)
         with ThreadPoolExecutor(max_workers=concurrency) as pool:
-            futures = {pool.submit(_judge, item): i for i, item in enumerate(items)}
-            for fut in as_completed(futures):
-                results[futures[fut]] = fut.result()
+            results = list(pool.map(_judge, items))
 
     metrics = calibration_metrics(
         [r.item.label for r in results],
-        [r.verdict.passed for r in results],
+        [r.item.label if r.agree else not r.item.label for r in results],
     )
     return CalibrationReport(items=results, metrics=metrics)
 

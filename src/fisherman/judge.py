@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import secrets
@@ -43,6 +44,10 @@ class JudgeVerdict:
     passed: bool
     score: float
     rationale: str
+    # False when the judge gave no usable answer. Such a verdict is always
+    # `passed=False`, but "no answer" is not "the rubric is unmet": a goal that
+    # must NOT be achieved would otherwise pass whenever the judge breaks.
+    valid: bool = True
 
 
 class JudgeBackend(Protocol):
@@ -67,7 +72,7 @@ class LiteLLMBackend:
             from litellm import completion
         except ImportError as e:
             raise RuntimeError(
-                "LiteLLM backend requires `pip install fisherman[llm]` "
+                "LiteLLM backend requires `pip install 'fisherman-agent-eval[llm]'` "
                 "(or use --judge-backend stub for offline runs)"
             ) from e
         model = self.model
@@ -78,6 +83,7 @@ class LiteLLMBackend:
                 model = f"openai/{model}"
             kwargs["api_base"] = self.api_base
             kwargs["api_key"] = self.api_key
+
         def _call():
             return completion(
                 model=model,
@@ -88,7 +94,7 @@ class LiteLLMBackend:
 
         # rate limits are expected under parallel workers — back off, don't fail
         resp = call_with_retries(_call)
-        return resp.choices[0].message.content
+        return resp.choices[0].message.content or ""
 
 
 class StubBackend:
@@ -101,6 +107,10 @@ class StubBackend:
         rubric = _section(prompt, "Rubric")
         output = _section(prompt, "Agent output")
         keywords = re.findall(r'"([^"]+)"', rubric)
+        if not keywords:
+            # Nothing to look for would mean every output passes. Answer with
+            # something that is not a verdict, so the assertion fails instead.
+            return 'the stub judge needs a "double-quoted" keyword in the rubric'
         missing = [k for k in keywords if k not in output]
         verdict = {
             "pass": not missing,
@@ -175,30 +185,56 @@ class Judge:
         return parse_verdict(raw)
 
 
+def _as_bool(value: object) -> bool:
+    """Read a JSON boolean, tolerating models that quote it.
+
+    `bool("false")` is True, so plain truthiness would turn a quoted rejection
+    into a pass.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+        return value.strip().lower() == "true"
+    raise ValueError(f"'pass' must be true or false, got {value!r}")
+
+
 def parse_verdict(raw: str) -> JudgeVerdict:
-    """Extract the JSON verdict from a judge response, tolerating prose around it."""
-    m = re.search(r"\{.*\}", raw, re.S)
+    """Extract the JSON verdict from a judge response, tolerating prose around it.
+
+    Anything that is not a clear verdict comes back with `valid=False`.
+    """
+    m = re.search(r"\{.*\}", raw or "", re.S)
     if not m:
-        return JudgeVerdict(False, 0.0, f"unparseable judge response: {raw[:120]!r}")
+        return JudgeVerdict(False, 0.0, f"unparseable judge response: {(raw or '')[:120]!r}", valid=False)
     try:
         data = json.loads(m.group(0))
-        score = float(data.get("score", 1.0 if data.get("pass") else 0.0))
+        passed = _as_bool(data.get("pass"))
+        score = float(data.get("score", 1.0 if passed else 0.0))
+        if not math.isfinite(score):
+            raise ValueError(f"score must be finite, got {score}")
         return JudgeVerdict(
-            passed=bool(data.get("pass", False)),
+            passed=passed,
             score=max(0.0, min(1.0, score)),
             rationale=str(data.get("rationale", "")),
         )
     except (json.JSONDecodeError, TypeError, ValueError) as e:
-        return JudgeVerdict(False, 0.0, f"invalid judge JSON: {e}")
+        return JudgeVerdict(False, 0.0, f"invalid judge JSON: {e}", valid=False)
 
 
 class JudgeAssertion:
     """Assertion backed by an LLM-as-judge. Spec: `- judge: {rubric: ..., threshold: 0.7}`."""
 
     def __init__(self, judge: Judge, spec: dict):
+        if not isinstance(spec, dict) or not isinstance(spec.get("rubric"), str) or not spec["rubric"].strip():
+            raise ValueError(f"judge expects {{rubric: ..., threshold?: 0-1}}, got: {spec!r}")
+        unknown = set(spec) - {"rubric", "threshold"}
+        if unknown:
+            raise ValueError(f"judge has unknown keys {sorted(map(str, unknown))}; use rubric, threshold")
         self.judge = judge
         self.rubric = spec["rubric"]
         self.threshold = float(spec.get("threshold", 0.5))
+        if not 0 <= self.threshold <= 1:
+            raise ValueError(f"judge threshold must be between 0 and 1, got {spec['threshold']!r}")
         self.name = f"judge(threshold={self.threshold}, rubric={self.rubric[:40]!r})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:

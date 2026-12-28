@@ -41,4 +41,7 @@ USER fisherman
 
 ENV FISHERMAN_DB=/app/demo.db
 EXPOSE 8080
-CMD ["sh", "-c", "uvicorn fisherman.web:app --host 0.0.0.0 --port ${PORT:-8080}"]
+# Probes the database as well as the server. python, because slim has no curl.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD \
+    python -c "import os, urllib.request as u; u.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8080') + '/healthz', timeout=4)"
+CMD ["sh", "-c", "exec uvicorn fisherman.web:app --host 0.0.0.0 --port ${PORT:-8080}"]

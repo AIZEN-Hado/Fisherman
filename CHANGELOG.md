@@ -6,10 +6,63 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
-- Added a 36-case stateful retail benchmark with a local Qwen experiment and
-  an offline regression demo that exercises the CI gate.
-- Trace details now show the evaluation result and failed assertions when
-  they are available.
+## [0.4.0]
+
+### Fixed — more ways a check could silently stop checking
+
+Suites that relied on any of these will now fail and say why.
+
+- **Judge.** A reply such as `"pass": "false"`, a `NaN` score, or no verdict at
+  all could pass, and a broken judge passed every `expect_achieved: false`
+  scenario. Only a clear verdict counts now. The stub judge no longer passes a
+  rubric that quotes no keywords.
+- **Cases without assertions**, including a misspelled `assertions:` key, are
+  rejected instead of always passing. Empty strings, invalid regular expressions,
+  non-numeric limits and unknown `command_exit` or `judge` settings are rejected
+  when the suite loads.
+- **`max_cost_usd`** fails when a trace has no usage recorded. Spans that carry
+  only the standard `gen_ai.usage.input_tokens` / `output_tokens` attributes are
+  now priced.
+- **`file_diff_max_files`** compares with the original fixture, so an agent can no
+  longer hide edits by committing them.
+- **`output_*` rules in simulations** look only at what the agent said. The
+  simulated user's words could satisfy them before. A conversation that never
+  happened fails.
+- **Tracing** works when the agent sets up its own OpenTelemetry provider. Its
+  spans were lost before. A case that records no span stops the run with an error.
+- **Edited agents** are always compiled from source. Python could reuse stale
+  bytecode after a same-size edit within a second of the previous run, which
+  evaluated the old agent.
+- **The "too small to gate" warning** counts cases that pass at baseline, because
+  only those can regress.
+- **Exit code `2` always means a regression.** Usage errors used to exit `2` too,
+  and now exit `1`.
+- Commands that only read no longer create an empty database when the path is
+  mistyped, and the dashboard no longer shows a cached verdict after new results
+  are written.
+
+### Added
+
+- A 36-case stateful retail benchmark with a local Qwen experiment and an offline
+  regression demo that exercises the CI gate.
+- Trace details show the evaluation result and failed assertions when available.
+- `fisherman serve` opens the dashboard, and `fisherman --version` prints the version.
+- `compare --format json|markdown` for scripts and job summaries, and
+  `compare --require-power` to fail when the gate could never block.
+- `diff` names the assertions that started or stopped failing, in the CLI and the
+  dashboard.
+- Dashboard: a run picker, changed cases first, links from a verdict to the diff
+  and trace behind it, `/healthz`, `HEAD` requests, security headers and a layout
+  that fits phones. `/compare` and `/diff` without parameters open the newest pair.
+- Type information for importers (`py.typed`), a `dev` extra, and CI jobs that test
+  the built wheel and the Docker image.
+- A security policy, issue forms and a pull request template.
+
+### Changed
+
+- The example workflow writes the verdict to the job summary and uses
+  `--require-power`.
+- Early planning documents moved to `docs/history/`.
 
 ## [0.3.0]
 

@@ -130,8 +130,8 @@ class TestLoadCasesEnv:
         p.write_text(
             yaml.safe_dump(
                 [
-                    {"id": "with_env", "input": "x", "env": "fixtures/f1"},
-                    {"id": "no_env", "input": "x"},
+                    {"id": "with_env", "input": "x", "env": "fixtures/f1", "assertions": [{"output_contains": "ok"}]},
+                    {"id": "no_env", "input": "x", "assertions": [{"output_contains": "ok"}]},
                 ]
             ),
             encoding="utf-8",

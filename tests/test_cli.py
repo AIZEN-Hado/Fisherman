@@ -101,11 +101,16 @@ class TestCmdRun:
         with pytest.raises(RuntimeError, match="model unavailable"):
             main(["run", "--cases", cases, "--agent", "fake_agents_mod:broken_agent", "--db", db_path, "--record-only"])
 
-    @pytest.mark.parametrize("suite,match", [([], "at least one case"), ([{"id": "c", "input": "q"}] * 2, "duplicate")])
-    def test_invalid_suite_cannot_be_recorded(self, tmp_path, db_path, fake_agents, suite, match):
+    @pytest.mark.parametrize("suite,match", [
+        ([], "at least one case"),
+        ([{"id": "c", "input": "q", "assertions": [{"max_turns": 1}]}] * 2, "duplicate"),
+    ])
+    def test_invalid_suite_cannot_be_recorded(self, tmp_path, db_path, fake_agents, suite, match, capsys):
         cases = write_yaml(tmp_path, "cases.yaml", suite)
-        with pytest.raises(ValueError, match=match):
-            main(["run", "--cases", cases, "--agent", "fake_agents_mod:good_agent", "--db", db_path, "--record-only"])
+        argv = ["run", "--cases", cases, "--agent", "fake_agents_mod:good_agent", "--db", db_path, "--record-only"]
+        assert main(argv) == 1
+        assert match in capsys.readouterr().err
+        assert not Path(db_path).exists(), "a rejected suite must not leave a database behind"
 
     def test_samples_two_reported(self, tmp_path, db_path, fake_agents, capsys):
         cases = write_cases(tmp_path, n=1)
@@ -230,10 +235,10 @@ class TestCmdCompare:
         assert rc == 2
         assert "SIGNIFICANT REGRESSION" in capsys.readouterr().out
 
-    def test_missing_run_exit_one(self, db_path, capsys):
+    def test_missing_run_exit_one(self, storage, db_path, capsys):
         rc = main(["compare", "nope", "alsonope", "--db", db_path])
         assert rc == 1
-        assert "no case results" in capsys.readouterr().out
+        assert "no case results" in capsys.readouterr().err
 
     def test_incomplete_candidate_exit_one(self, tmp_path, db_path, fake_agents, capsys):
         self._two_runs(tmp_path, db_path, "good_agent", "good_agent")
@@ -299,7 +304,7 @@ class TestCmdCalibrate:
 
 
 class TestCmdHistoryAndTrace:
-    def test_history_empty(self, db_path, capsys):
+    def test_history_empty(self, storage, db_path, capsys):
         assert main(["history", "--db", db_path]) == 0
         assert "no runs recorded" in capsys.readouterr().out
 
@@ -312,7 +317,7 @@ class TestCmdHistoryAndTrace:
         assert "run=h1" in out
         assert "passed=1/1" in out
 
-    def test_trace_unknown_id_exit_one(self, db_path, capsys):
+    def test_trace_unknown_id_exit_one(self, storage, db_path, capsys):
         assert main(["trace", "0" * 32, "--db", db_path]) == 1
         assert "no spans" in capsys.readouterr().out
 
@@ -340,7 +345,7 @@ class TestCmdDiff:
         assert "-hello world" in out
         assert "+totally off" in out
 
-    def test_diff_no_common_cases_exit_one(self, db_path, capsys):
+    def test_diff_no_common_cases_exit_one(self, storage, db_path, capsys):
         rc = main(["diff", "A", "B", "--db", db_path])
         assert rc == 1
         assert "no cases in common" in capsys.readouterr().out
@@ -398,7 +403,8 @@ class TestAlphaValidation:
     def test_rejected_as_usage_error(self, db_path, alpha):
         with pytest.raises(SystemExit) as e:
             main(["compare", "A", "B", "--alpha", alpha, "--db", db_path])
-        assert e.value.code == 2  # argparse usage error
+        # Not argparse's usual 2: that code means "significant regression" here.
+        assert e.value.code == 1
 
     def test_valid_alpha_accepted(self, tmp_path, db_path, fake_agents, capsys):
         cases = tmp_path / "c.yaml"
@@ -426,3 +432,114 @@ class TestLoadAgentFromCwd:
         monkeypatch.chdir(tmp_path)
         with pytest.raises(ValueError, match="cannot import module 'nope_not_here'"):
             _load_agent("nope_not_here:agent")
+
+
+class TestInputErrors:
+    """Mistakes in the command line get one line on stderr, not a traceback."""
+
+    @pytest.mark.parametrize("argv,expected", [
+        (["run", "--cases", "nope.yaml", "--agent", "fake_agents_mod:good_agent"], "nope.yaml"),
+        (["run", "--cases", "nope.yaml", "--agent", "missing_mod:agent"], "cannot import module"),
+        (["calibrate", "--golden", "nope.yaml", "--judge-backend", "stub"], "nope.yaml"),
+        (["simulate", "--scenarios", "nope.yaml", "--agent", "fake_agents_mod:chat_agent"], "nope.yaml"),
+    ])
+    def test_reported_without_traceback(self, tmp_path, monkeypatch, fake_agents, capsys, argv, expected):
+        monkeypatch.chdir(tmp_path)
+        assert main(argv) == 1
+        err = capsys.readouterr().err
+        assert err.startswith("fisherman: error:") and expected in err
+        assert not (tmp_path / "eval.db").exists()
+
+    def test_broken_yaml(self, tmp_path, db_path, fake_agents, capsys):
+        (tmp_path / "c.yaml").write_text("- id: [", encoding="utf-8")
+        argv = ["run", "--cases", str(tmp_path / "c.yaml"), "--agent", "fake_agents_mod:good_agent", "--db", db_path]
+        assert main(argv) == 1
+        assert "invalid YAML" in capsys.readouterr().err
+
+    def test_unscripted_persona_needs_a_user_backend(self, tmp_path, db_path, fake_agents, capsys):
+        scenarios = write_yaml(tmp_path, "s.yaml", [{
+            "id": "s", "persona": {"style": "x", "hidden_goal": "g"}, "assertions": [{"max_turns": 2}],
+        }])
+        argv = ["simulate", "--scenarios", scenarios, "--agent", "fake_agents_mod:chat_agent", "--db", db_path]
+        assert main(argv) == 1
+        assert "--user-backend litellm" in capsys.readouterr().err
+
+    @pytest.mark.parametrize("argv", [
+        ["compare", "a", "b"], ["diff", "a", "b"], ["history"], ["trace", "t"], ["distill"], ["serve"],
+    ])
+    def test_readers_do_not_create_a_mistyped_database(self, tmp_path, argv, capsys):
+        missing = tmp_path / "typo.db"
+        assert main([*argv, "--db", str(missing)]) == 1
+        assert "no eval database" in capsys.readouterr().err
+        assert not missing.exists()
+
+    @pytest.mark.parametrize("flag", ["--samples", "--concurrency"])
+    def test_counts_must_be_positive(self, flag):
+        with pytest.raises(SystemExit) as e:
+            main(["run", "--cases", "c", "--agent", "a:b", flag, "0"])
+        assert e.value.code == 1
+
+    def test_version(self, capsys):
+        from fisherman import __version__
+
+        with pytest.raises(SystemExit) as e:
+            main(["--version"])
+        assert e.value.code == 0
+        assert __version__ in capsys.readouterr().out
+
+
+class TestCompareOutput:
+    @pytest.fixture
+    def runs(self, storage, db_path):
+        def record(run_id, passing, n=8):
+            for i in range(n):
+                storage.record_case_result(
+                    run_id=run_id, case_id=f"c{i}|x", passed=i < passing, output="", assertions=[],
+                    trace_id="t", duration_ms=1, cost_usd=0,
+                )
+        return record
+
+    def test_json(self, runs, db_path, capsys):
+        import json
+
+        runs("A", 8)
+        runs("B", 0)
+        assert main(["compare", "A", "B", "--db", db_path, "--format", "json"]) == 2
+        data = json.loads(capsys.readouterr().out)
+        assert data["verdict"] == "regression"
+        assert data["blocks"] is True and data["exit_code"] == 2
+        assert len(data["deltas"]) == 8
+
+    def test_markdown_keeps_table_intact(self, runs, db_path, capsys):
+        runs("A", 8)
+        runs("B", 0)
+        assert main(["compare", "A", "B", "--db", db_path, "--format", "markdown"]) == 2
+        out = capsys.readouterr().out
+        assert "gate would BLOCK" in out
+        assert "| `c0\\|x` | 1.00 | 0.00 |" in out
+
+    def test_require_power_fails_a_gate_that_cannot_block(self, runs, db_path, capsys):
+        runs("A", 4)
+        runs("B", 0)
+        assert main(["compare", "A", "B", "--db", db_path]) == 0
+        assert "only 4 of 8 cases pass at baseline" in capsys.readouterr().out
+        assert main(["compare", "A", "B", "--db", db_path, "--require-power"]) == 1
+
+    def test_require_power_is_quiet_when_powered(self, runs, db_path):
+        runs("A", 8)
+        runs("B", 8)
+        assert main(["compare", "A", "B", "--db", db_path, "--require-power"]) == 0
+
+
+class TestServe:
+    def test_points_the_dashboard_at_the_database(self, storage, db_path, monkeypatch):
+        uvicorn = pytest.importorskip("uvicorn")
+        from fisherman import web
+
+        monkeypatch.setenv(web.DB_ENV_VAR, "other.db")
+        calls = []
+        monkeypatch.setattr(uvicorn, "run", lambda app, **kw: calls.append((app, kw)))
+        assert main(["serve", "--db", db_path, "--port", "9001"]) == 0
+        assert web.db_path() == db_path
+        assert calls[0][0] is web.app
+        assert calls[0][1]["host"] == "127.0.0.1" and calls[0][1]["port"] == 9001

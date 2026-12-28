@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import re
 import signal
@@ -24,6 +25,19 @@ class CaseContext:
     unpriced_models: list[str] = field(default_factory=list)
     # Scratch copy of the case's fixture env (see Case.env); None for text-only cases.
     env_dir: str | None = None
+    # Commit holding the pristine fixture, recorded before the agent ran.
+    env_baseline: str | None = None
+    # False when no span in the trace carries token usage or cost. cost_usd is
+    # then 0.0 because nothing was measured, not because nothing was spent.
+    cost_recorded: bool = True
+    # What the agent itself said, when `output` also holds someone else's words
+    # (a simulated conversation). None means `output` is all agent text.
+    agent_text: str | None = None
+
+    @property
+    def text(self) -> str:
+        """The text that `output_*` rules check: only ever the agent's words."""
+        return self.output if self.agent_text is None else self.agent_text
 
 
 @dataclass
@@ -39,39 +53,63 @@ class Assertion(Protocol):
     def check(self, ctx: CaseContext) -> AssertionResult: ...
 
 
+def _text_arg(kind: str, value: Any) -> str:
+    """Reject values that would match everything or crash halfway through a run."""
+    if not isinstance(value, str):
+        raise ValueError(f"{kind} expects a string, got {value!r}; quote it in the YAML")
+    if not value:
+        raise ValueError(f"{kind} expects a non-empty string; an empty one checks nothing")
+    return value
+
+
+def _limit_arg(kind: str, value: Any) -> float:
+    """A budget must be a real number, so that comparing against it means something."""
+    try:
+        limit = float(value)
+    except (TypeError, ValueError):
+        limit = math.nan
+    if isinstance(value, bool) or not math.isfinite(limit) or limit < 0:
+        raise ValueError(f"{kind} expects a finite number >= 0, got {value!r}")
+    return limit
+
+
 class OutputContains:
     def __init__(self, text: str):
-        self.text = text
+        self.text = _text_arg("output_contains", text)
         self.name = f"output_contains({text!r})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
-        passed = self.text in ctx.output
+        passed = self.text in ctx.text
         return AssertionResult(self.name, passed, "" if passed else "substring not found in output")
 
 
 class OutputNotContains:
     def __init__(self, text: str):
-        self.text = text
+        self.text = _text_arg("output_not_contains", text)
         self.name = f"output_not_contains({text!r})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
-        passed = self.text not in ctx.output
+        passed = self.text not in ctx.text
         return AssertionResult(self.name, passed, "" if passed else "forbidden substring found in output")
 
 
 class OutputMatches:
     def __init__(self, pattern: str):
-        self.pattern = pattern
+        self.pattern = _text_arg("output_matches", pattern)
+        try:
+            self._regex = re.compile(pattern)
+        except re.error as e:
+            raise ValueError(f"output_matches has an invalid regex {pattern!r}: {e}") from e
         self.name = f"output_matches({pattern!r})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
-        passed = re.search(self.pattern, ctx.output) is not None
+        passed = self._regex.search(ctx.text) is not None
         return AssertionResult(self.name, passed, "" if passed else "regex did not match output")
 
 
 class ToolCalled:
     def __init__(self, tool_name: str):
-        self.tool_name = tool_name
+        self.tool_name = _text_arg("tool_called", tool_name)
         self.name = f"tool_called({tool_name!r})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
@@ -85,7 +123,7 @@ class ToolCalled:
 
 class MaxTurns:
     def __init__(self, limit: int):
-        self.limit = int(limit)
+        self.limit = int(_limit_arg("max_turns", limit))
         self.name = f"max_turns({self.limit})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
@@ -95,7 +133,7 @@ class MaxTurns:
 
 class MaxCostUsd:
     def __init__(self, limit: float):
-        self.limit = float(limit)
+        self.limit = _limit_arg("max_cost_usd", limit)
         self.name = f"max_cost_usd({self.limit})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
@@ -111,6 +149,14 @@ class MaxCostUsd:
                 f" lower bound, so a ${self.limit:.6f} budget cannot be verified."
                 f" Add the model to a pricing YAML and set $FISHERMAN_PRICING.",
             )
+        if not ctx.cost_recorded:
+            return AssertionResult(
+                self.name,
+                False,
+                f"no token usage or cost in this trace, so a ${self.limit:.6f} budget"
+                " cannot be verified. Record usage with fisherman.tracing.set_token_usage"
+                " (zero tokens if this path makes no model call).",
+            )
         passed = ctx.cost_usd <= self.limit
         return AssertionResult(
             self.name, passed, "" if passed else f"${ctx.cost_usd:.6f} > ${self.limit:.6f}"
@@ -119,7 +165,7 @@ class MaxCostUsd:
 
 class MaxLatencyMs:
     def __init__(self, limit: float):
-        self.limit = float(limit)
+        self.limit = _limit_arg("max_latency_ms", limit)
         self.name = f"max_latency_ms({self.limit})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
@@ -139,6 +185,9 @@ class CommandExit:
     def __init__(self, spec: dict[str, Any]):
         if not isinstance(spec, dict) or not spec.get("cmd"):
             raise ValueError(f"command_exit expects {{cmd: ..., expect?: int}}, got: {spec!r}")
+        unknown = set(spec) - {"cmd", "expect", "timeout"}
+        if unknown:
+            raise ValueError(f"command_exit has unknown keys {sorted(map(str, unknown))}; use cmd, expect, timeout")
         self.cmd = str(spec["cmd"])
         self.expect = int(spec.get("expect", 0))
         self.timeout = float(spec.get("timeout", 60))
@@ -149,7 +198,7 @@ class CommandExit:
         shell=True, killing only the shell would orphan the real command."""
         kwargs: dict[str, Any] = {}
         if os.name == "nt":
-            kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         else:
             kwargs["start_new_session"] = True
         proc = subprocess.Popen(
@@ -188,26 +237,33 @@ class CommandExit:
 class FileDiffMaxFiles:
     """Limit how many files the agent may change inside the env copy.
 
-    The runner git-initializes every env copy, so this diffs against the
-    pristine fixture state (modified + untracked files both count).
+    The runner commits the pristine fixture before the agent starts, and this
+    diffs the workspace against that commit (modified, deleted and untracked
+    files all count). Comparing with HEAD instead would let an agent hide any
+    number of edits by committing them.
     """
 
     def __init__(self, limit: int):
-        self.limit = int(limit)
+        self.limit = int(_limit_arg("file_diff_max_files", limit))
         self.name = f"file_diff_max_files({self.limit})"
 
     def check(self, ctx: CaseContext) -> AssertionResult:
         if ctx.env_dir is None:
             return AssertionResult(self.name, False, "case has no env; file_diff_max_files requires one")
-        proc = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=ctx.env_dir,
-            capture_output=True,
-            text=True,
-        )
-        if proc.returncode != 0:
-            return AssertionResult(self.name, False, f"env is not a git repo: {proc.stderr.strip()}")
-        changed = [line for line in proc.stdout.splitlines() if line.strip()]
+        paths: set[str] = set()
+        for args in (
+            ["diff", "--name-only", "--no-renames", "-z", ctx.env_baseline or "HEAD", "--"],
+            ["ls-files", "--others", "--exclude-standard", "-z"],
+        ):
+            proc = subprocess.run(
+                ["git", *args], cwd=ctx.env_dir, capture_output=True, encoding="utf-8", errors="replace"
+            )
+            if proc.returncode != 0:
+                return AssertionResult(
+                    self.name, False, f"cannot diff against the pristine fixture: {proc.stderr.strip()}"
+                )
+            paths.update(p for p in proc.stdout.split("\0") if p)
+        changed = sorted(paths)
         passed = len(changed) <= self.limit
         detail = "" if passed else f"{len(changed)} files changed > {self.limit}: {changed[:5]}"
         return AssertionResult(self.name, passed, detail)
@@ -226,12 +282,14 @@ _REGISTRY = {
 }
 
 
-def build_assertions(spec_list: list[dict[str, Any]], judge=None) -> list[Assertion]:
+def build_assertions(spec_list: list[dict[str, Any]] | None, judge=None) -> list[Assertion]:
     """Build assertion objects from a YAML/JSON spec like `- tool_called: lookup_order`.
 
     `judge` assertions require a Judge instance (see judge.py); pass judge=None
     only for case files that use purely rule-based assertions.
     """
+    if spec_list is not None and not isinstance(spec_list, list):
+        raise ValueError(f"assertions must be a list, got {type(spec_list).__name__}")
     assertions: list[Assertion] = []
     for spec in spec_list or []:
         if not isinstance(spec, dict) or len(spec) != 1:

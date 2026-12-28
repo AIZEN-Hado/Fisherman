@@ -1,21 +1,77 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib
+import io
 import json
 import os
 import sys
+from collections.abc import Iterator
+from importlib.machinery import (
+    EXTENSION_SUFFIXES,
+    SOURCE_SUFFIXES,
+    ExtensionFileLoader,
+    FileFinder,
+    SourceFileLoader,
+)
 from pathlib import Path
+from typing import NoReturn
 
+import yaml
+
+from . import __version__
 from .calibration import MIN_GOLDEN_ITEMS, load_golden, run_calibration, store_calibration
-from .compare import IMPROVEMENT, REGRESSION, ComparisonDataError, compare_runs, validate_alpha
-from .diff import diff_runs
+from .compare import DEFAULT_ALPHA, ComparisonDataError, compare_runs, validate_alpha
+from .diff import diff_runs, span_depths
 from .distill import distill_cases, parse_since, render_cases_yaml
 from .judge import Judge, build_backend
+from .report import RENDERERS
 from .runner import load_cases, run_cases
-from .simulation import load_scenarios, run_scenarios
+from .simulation import SimulatedUser, load_scenarios, run_scenarios
 from .storage import Storage
 from .tracing import init_tracing
+
+
+class CLIError(Exception):
+    """A problem with the user's input, reported in one line without a traceback."""
+
+
+@contextlib.contextmanager
+def _input_errors() -> Iterator[None]:
+    """Turn a bad file or argument into a CLIError.
+
+    Only wrap loading, never the agent itself: a ValueError raised inside the
+    agent under test needs its traceback.
+    """
+    try:
+        yield
+    except yaml.YAMLError as e:
+        raise CLIError(f"invalid YAML: {e}") from e
+    except (OSError, ValueError) as e:
+        raise CLIError(str(e)) from e
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        """Exit 1 on a usage error.
+
+        argparse defaults to 2, which is how `compare` reports a significant
+        regression. A misspelled flag must not read as a gate verdict.
+        """
+        self.print_usage(sys.stderr)
+        self.exit(1, f"{self.prog}: error: {message}\n")
+
+
+def _open_recorded(path: str) -> Storage:
+    """Open a database that a command is about to read.
+
+    SQLite creates a missing file on open, so a mistyped --db would leave an
+    empty database behind and report "no results" instead of the real mistake.
+    """
+    if not Path(path).is_file():
+        raise CLIError(f"no eval database at {path!r}; record one with `fisherman run --db {path}`")
+    return Storage(path)
 
 
 def _load_dotenv(path: str | Path = ".env") -> list[str]:
@@ -41,6 +97,39 @@ def _load_dotenv(path: str | Path = ".env") -> list[str]:
     return loaded
 
 
+class _FreshSourceLoader(SourceFileLoader):
+    """Compile from source every time, ignoring ``__pycache__``.
+
+    Python trusts cached bytecode when the source's mtime (whole seconds) and
+    size both match. An agent edited to a same-length value within a second of
+    the last run matches, so the *old* agent would be evaluated and pass.
+    """
+
+    def get_code(self, fullname):
+        path = self.get_filename(fullname)
+        return self.source_to_code(self.get_data(path), path)
+
+
+_fresh_source_hook = FileFinder.path_hook(
+    (ExtensionFileLoader, EXTENSION_SUFFIXES), (_FreshSourceLoader, SOURCE_SUFFIXES)
+)
+
+
+def _project_path_hook(path: str):
+    """Handle the user's own modules only; installed packages keep their cache."""
+    resolved = Path(path or ".").resolve()
+    if not resolved.is_relative_to(Path.cwd()) or "site-packages" in resolved.parts:
+        raise ImportError("not project source")
+    return _fresh_source_hook(str(resolved))
+
+
+def _import_project_source_fresh() -> None:
+    if _project_path_hook not in sys.path_hooks:
+        sys.path_hooks.insert(0, _project_path_hook)
+    # Finders created before the hook existed would bypass it.
+    sys.path_importer_cache.clear()
+
+
 def _load_agent(spec: str):
     """Load 'module:callable', e.g. examples.toy_agent:agent."""
     module_name, _, attr = spec.partition(":")
@@ -52,6 +141,7 @@ def _load_agent(spec: str):
     cwd = str(Path.cwd())
     if cwd not in sys.path:
         sys.path.insert(0, cwd)
+    _import_project_source_fresh()
     try:
         module = importlib.import_module(module_name)
     except ModuleNotFoundError as e:
@@ -120,12 +210,13 @@ def _print_summary(summary, agent_spec: str, source: str) -> None:
 
 
 def _cmd_run(args) -> int:
-    agent_fn = _load_agent(args.agent)
-    judge = _build_judge(args)
+    with _input_errors():
+        agent_fn = _load_agent(args.agent)
+        judge = _build_judge(args)
+        cases = load_cases(args.cases, judge=judge)
     storage = Storage(args.db)
     try:
         tracer = init_tracing(storage)
-        cases = load_cases(args.cases, judge=judge)
         if args.run_id:
             storage.delete_run_results(args.run_id, case_ids=[c.id for c in cases])
         summary = run_cases(
@@ -153,15 +244,17 @@ def _cmd_run(args) -> int:
 
 
 def _cmd_simulate(args) -> int:
-    agent_fn = _load_agent(args.agent)
-    judge = _build_judge(args)
+    with _input_errors():
+        agent_fn = _load_agent(args.agent)
+        judge = _build_judge(args)
+        scenarios = load_scenarios(args.scenarios, judge=judge)
+        user_backend = None if args.user_backend == "stub" else build_backend("litellm", args.user_model)
+        if user_backend is None:
+            for s in scenarios:
+                SimulatedUser(s.persona)  # rejects a persona nobody can play
     storage = Storage(args.db)
     try:
         tracer = init_tracing(storage)
-        scenarios = load_scenarios(args.scenarios, judge=judge)
-        user_backend = (
-            None if args.user_backend == "stub" else build_backend("litellm", args.user_model)
-        )
         if args.run_id:
             storage.delete_run_results(args.run_id, case_ids=[s.id for s in scenarios])
         summary = run_scenarios(
@@ -190,10 +283,12 @@ def _cmd_simulate(args) -> int:
 
 
 def _cmd_calibrate(args) -> int:
-    judge = _build_judge(args)
+    with _input_errors():
+        judge = _build_judge(args)
+        items = load_golden(args.golden)
+    assert judge is not None  # --judge-backend is required for this command
     storage = Storage(args.db)
     try:
-        items = load_golden(args.golden)
         report = run_calibration(items, judge, concurrency=args.concurrency)
         cal_id = store_calibration(storage, report, judge.backend_name, args.golden)
 
@@ -220,6 +315,11 @@ def _cmd_calibrate(args) -> int:
                 "WARNING: kappa < 0.6 — this judge disagrees with humans too often;"
                 " do not trust it as a CI gate until its prompt is improved."
             )
+        if report.invalid:
+            print(
+                f"WARNING: {report.invalid} judge replies held no usable verdict and count as"
+                " disagreements; check the judge model and its credentials."
+            )
         # kappa over a handful of items carries no more information than a coin
         # flip, but prints with the same authority as kappa over hundreds.
         if int(m["n"]) < MIN_GOLDEN_ITEMS:
@@ -234,48 +334,28 @@ def _cmd_calibrate(args) -> int:
 
 
 def _cmd_compare(args) -> int:
-    storage = Storage(args.db)
+    storage = _open_recorded(args.db)
     try:
         try:
             cmp = compare_runs(storage, args.run_a, args.run_b, alpha=args.alpha)
         except LookupError as e:
-            print(e)
+            print(f"Cannot compare: {e}", file=sys.stderr)
             return 1
         except ComparisonDataError as e:
             print(f"Cannot compare: {e}. Rerun both agents with the same suite and sample counts.", file=sys.stderr)
             return 1
 
-        print(f"compare  A={cmp.run_a} -> B={cmp.run_b}  ({len(cmp.deltas)} common cases)\n")
-        for d in cmp.deltas:
-            arrow = "  <- changed" if d.changed else ""
-            print(f"  {d.case_id}  {d.rate_a:.2f} -> {d.rate_b:.2f}{arrow}")
-        print(
-            f"\nmean pass-rate delta (B-A): {cmp.mean_diff:+.3f}"
-            f"  95% CI [{cmp.ci_low:+.3f}, {cmp.ci_high:+.3f}]  (effect size)"
-            f"\nMcNemar: {cmp.regression_flips} regression flips vs"
-            f" {cmp.improvement_flips} improvement flips, p={cmp.p_value:.4f}  (gate)"
-        )
-        if cmp.verdict == REGRESSION:
-            print(f"verdict: SIGNIFICANT REGRESSION (alpha={cmp.alpha}) — gate would BLOCK")
-        elif cmp.verdict == IMPROVEMENT:
-            print(f"verdict: SIGNIFICANT IMPROVEMENT (alpha={cmp.alpha})")
-        else:
-            print(f"verdict: no significant change (alpha={cmp.alpha}) — gate would PASS")
-        if cmp.underpowered:
-            print(
-                f"\nWARNING: only {len(cmp.deltas)} cases in common, but McNemar needs"
-                f" {cmp.min_flips} one-directional flips to reach p < {cmp.alpha}."
-                f"\n  This suite cannot block a regression at any severity — even every"
-                f" case failing\n  would not be significant. Add cases until you have at"
-                f" least {cmp.min_flips}."
-            )
+        print(RENDERERS[args.format](cmp))
+        if args.require_power and cmp.underpowered:
+            print(f"error: {cmp.power_warning}", file=sys.stderr)
+            return 1
         return cmp.exit_code
     finally:
         storage.close()
 
 
 def _cmd_diff(args) -> int:
-    storage = Storage(args.db)
+    storage = _open_recorded(args.db)
     try:
         diffs = diff_runs(storage, args.run_a, args.run_b)
         if not diffs:
@@ -285,6 +365,13 @@ def _cmd_diff(args) -> int:
         print(f"trajectory diff  A={args.run_a} -> B={args.run_b}\n")
         for d in changed:
             print(f"case {d.case_id}  pass_rate {d.pass_rate_a:.2f} -> {d.pass_rate_b:.2f}")
+            for shift in d.assertion_shifts:
+                print(
+                    f"  {'x' if shift.worse else '+'} {shift.name}: failed"
+                    f" {shift.fails_a}/{shift.samples_a} -> {shift.fails_b}/{shift.samples_b} samples"
+                )
+                if shift.worse and shift.detail:
+                    print(f"      {shift.detail}")
             if d.tool_diff:
                 print("  tool call sequence:")
                 for line in d.tool_diff:
@@ -302,9 +389,10 @@ def _cmd_diff(args) -> int:
 
 
 def _cmd_distill(args) -> int:
-    storage = Storage(args.db)
-    try:
+    with _input_errors():
         since_ns = parse_since(args.since) if args.since else None
+    storage = _open_recorded(args.db)
+    try:
         cases, scanned = distill_cases(
             storage,
             since_ns=since_ns,
@@ -327,7 +415,7 @@ def _cmd_distill(args) -> int:
 
 
 def _cmd_history(args) -> int:
-    storage = Storage(args.db)
+    storage = _open_recorded(args.db)
     try:
         runs = storage.list_runs()
         if not runs:
@@ -344,16 +432,16 @@ def _cmd_history(args) -> int:
 
 
 def _cmd_trace(args) -> int:
-    storage = Storage(args.db)
+    storage = _open_recorded(args.db)
     try:
         spans = storage.get_spans(args.trace_id)
         if not spans:
             print(f"no spans for trace {args.trace_id}")
             return 1
+        depths = span_depths(spans)
         for s in spans:
             duration_ms = (s["end_time"] - s["start_time"]) / 1e6
-            depth = 0 if s["parent_span_id"] is None else 1
-            indent = "  " * depth
+            indent = "  " * depths[s["span_id"]]
             attrs = json.dumps(s["attributes"], ensure_ascii=False)
             print(f"{indent}{s['name']}  [{duration_ms:.1f}ms, {s['status']}]")
             if s["attributes"]:
@@ -363,26 +451,43 @@ def _cmd_trace(args) -> int:
         storage.close()
 
 
-def main(argv: list[str] | None = None) -> int:
+def _cmd_serve(args) -> int:
     try:
-        sys.stdout.reconfigure(encoding="utf-8")
-    except Exception:
-        pass
+        import uvicorn
 
-    parser = argparse.ArgumentParser(
+        from . import web
+    except ImportError as e:
+        raise CLIError(f"the dashboard needs `pip install 'fisherman-agent-eval[web]'` ({e})") from e
+    if not Path(args.db).is_file():
+        raise CLIError(f"no eval database at {args.db!r}; record one with `fisherman run --db {args.db}`")
+    os.environ[web.DB_ENV_VAR] = args.db
+    uvicorn.run(web.app, host=args.host, port=args.port, log_level="warning" if args.quiet else "info")
+    return 0
+
+
+def _positive_int(value: str) -> int:
+    n = int(value)
+    if n < 1:
+        raise argparse.ArgumentTypeError(f"must be >= 1, got {n}")
+    return n
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = _Parser(
         prog="fisherman",
         description="Regression evaluation harness for LLM agents",
     )
+    parser.add_argument("--version", action="version", version=f"fisherman {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     run_p = sub.add_parser("run", help="run cases against an agent and evaluate assertions")
     run_p.add_argument("--cases", required=True, help="path to cases YAML file")
     run_p.add_argument("--agent", required=True, help="agent callable as module:attr")
     run_p.add_argument("--db", default="eval.db", help="SQLite trace DB path")
-    run_p.add_argument("--samples", type=int, default=1, help="samples per case (pass^k)")
+    run_p.add_argument("--samples", type=_positive_int, default=1, help="samples per case (pass^k)")
     run_p.add_argument(
         "--concurrency",
-        type=int,
+        type=_positive_int,
         default=1,
         help="parallel workers; bound it to your model plan's rate limit"
         " (429s are retried with backoff, but fewer workers = less throttling)",
@@ -401,10 +506,10 @@ def main(argv: list[str] | None = None) -> int:
     sim_p.add_argument("--scenarios", required=True, help="path to scenarios YAML file")
     sim_p.add_argument("--agent", required=True, help="agent callable as module:attr; takes message history")
     sim_p.add_argument("--db", default="eval.db")
-    sim_p.add_argument("--samples", type=int, default=1, help="rollouts per scenario (pass^k)")
+    sim_p.add_argument("--samples", type=_positive_int, default=1, help="rollouts per scenario (pass^k)")
     sim_p.add_argument(
         "--concurrency",
-        type=int,
+        type=_positive_int,
         default=1,
         help="parallel workers; bound it to your model plan's rate limit"
         " (429s are retried with backoff, but fewer workers = less throttling)",
@@ -438,7 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     cal_p.add_argument("--db", default="eval.db")
     cal_p.add_argument(
         "--concurrency",
-        type=int,
+        type=_positive_int,
         default=1,
         help="parallel judge calls; bound it to your model plan's rate limit",
     )
@@ -451,8 +556,19 @@ def main(argv: list[str] | None = None) -> int:
     cmp_p.add_argument(
         "--alpha",
         type=_alpha,
-        default=0.05,
+        default=DEFAULT_ALPHA,
         help="significance level, in (0, 1); default 0.05",
+    )
+    cmp_p.add_argument(
+        "--format",
+        choices=sorted(RENDERERS),
+        default="text",
+        help="output format; markdown suits $GITHUB_STEP_SUMMARY",
+    )
+    cmp_p.add_argument(
+        "--require-power",
+        action="store_true",
+        help="exit 1 when too few cases pass at baseline for the gate to ever block",
     )
     cmp_p.add_argument("--db", default="eval.db")
     cmp_p.set_defaults(func=_cmd_compare)
@@ -464,7 +580,7 @@ def main(argv: list[str] | None = None) -> int:
     dist_p = sub.add_parser("distill", help="distill recorded traces into new regression cases")
     dist_p.add_argument("--out", default="cases_distilled.yaml", help="output cases YAML path")
     dist_p.add_argument("--db", default="eval.db")
-    dist_p.add_argument("--limit", type=int, default=50, help="max cases to distill")
+    dist_p.add_argument("--limit", type=_positive_int, default=50, help="max cases to distill")
     dist_p.add_argument(
         "--since",
         default=None,
@@ -482,9 +598,28 @@ def main(argv: list[str] | None = None) -> int:
     trace_p.add_argument("--db", default="eval.db")
     trace_p.set_defaults(func=_cmd_trace)
 
-    args = parser.parse_args(argv)
+    serve_p = sub.add_parser("serve", help="open the read-only dashboard over a recorded database")
+    serve_p.add_argument("--db", default="eval.db")
+    serve_p.add_argument("--host", default="127.0.0.1", help="traces can hold private data; keep this local")
+    serve_p.add_argument("--port", type=int, default=8000)
+    serve_p.add_argument("--quiet", action="store_true", help="hide the access log")
+    serve_p.set_defaults(func=_cmd_serve)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+
+    args = build_parser().parse_args(argv)
     _load_dotenv()
-    return args.func(args)
+    try:
+        return args.func(args)
+    except CLIError as e:
+        print(f"fisherman: error: {e}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

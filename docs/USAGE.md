@@ -16,7 +16,9 @@ the bundled examples work with no secrets in CI.
 
 ```bash
 python -m venv .venv
-./.venv/bin/pip install -e ".[web]"
+. .venv/bin/activate
+pip install "fisherman-agent-eval[web] @ git+https://github.com/AIZEN-Hado/Fisherman"
+fisherman --version
 ```
 
 ## The loop
@@ -78,11 +80,21 @@ def agent(task: str) -> str:
 
 Skip this and the content assertions still work.
 
+Already instrumented? A span that carries the standard GenAI attributes
+(`gen_ai.request.model` or `gen_ai.response.model`, with
+`gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens`) is priced without
+calling `set_token_usage`. An agent that configures its own OpenTelemetry
+`TracerProvider` keeps it: Fisherman adds its exporter to the existing one. If a
+case records no span at all, for example because tracing was sampled out, the
+run stops with an error instead of judging an empty trace.
+
 ## 2. Your eval suite
 
 `cases.yaml` is a non-empty list. Each case has a unique ID, an input and the
 assertions that must hold. Use distinct IDs across files if you record them
-under one run ID.
+under one run ID. A case without assertions is rejected, because it would pass
+whatever the agent does. So are misspelled assertion settings and limits that
+are not numbers.
 
 ```yaml
 - id: refund_window
@@ -114,12 +126,16 @@ under one run ID.
 | `output_matches: "regex"` | pattern matches |
 | `tool_called: name` | a span with `tool.name` == name exists in the trace |
 | `max_turns: 6` | conversation length budget |
-| `max_cost_usd: 0.01` | spend budget (**fails** if the model is unpriced) |
+| `max_cost_usd: 0.01` | spend budget (**fails** if the model is unpriced or no usage was recorded) |
 | `max_latency_ms: 5000` | wall-clock budget |
 | `command_exit: {cmd: "pytest", expect: 0}` | a command's exit code in the workspace |
-| `file_diff_max_files: 1` | how many files the agent may change |
+| `file_diff_max_files: 1` | how many files the agent may change, committed or not |
 
-Plus `judge` for semantic quality. Rules are free and instant; the judge costs a
+The three `output_*` rules look only at what the agent said. In a simulated
+conversation, the user's own words can neither satisfy nor break them.
+
+Plus `judge` for semantic quality. A judge reply that is not a clear verdict
+(no JSON, no boolean `pass`, a score that is not a number) fails the assertion. Rules are free and instant; the judge costs a
 model call — use rules wherever a rule can express it.
 
 ## 3. Run, change, compare
@@ -143,7 +159,7 @@ fisherman diff    baseline candidate --db eval.db   # where it changed
 `run` tells you *which assertion broke on which sample*:
 
 ```
-FAIL  refund_window  (samples 0/3, pass_rate=0.00)
+FAIL  refund_window  (samples 0/3, pass_rate=0.00, 812.4ms, $0.000360)
       x [sample 0] output_contains('30 days'): substring not found in output
 ```
 
@@ -163,6 +179,8 @@ Use the same suite and sample settings for both revisions. `compare` exits
 `1` if either run is missing, the case IDs differ, or a case has unequal
 sample counts, duplicate indices, or gaps. A significant regression exits
 `2`. For a valid comparison with no significant regression the exit code is `0`.
+Every other error, including a mistyped option, exits `1`, so `2` always means
+a regression.
 The direction of a significant result follows the balance of cases that
 switched between passing every sample and failing at least one.
 
@@ -171,18 +189,27 @@ switched between passing every sample and failing at least one.
 > With b regressions and no improvements, McNemar's exact p-value is `2/2^b`.
 > At α = 0.05 that needs **6 one-directional flips** — so a 5-case suite failing
 > *every single case* still gives p = 0.0625 and the gate passes. **Aim for
-> 15–30 cases.** Six is where blocking becomes possible, not reliable. Both the
-> CLI and the dashboard warn when a suite is too small to gate.
+> 15–30 cases.** Six is where blocking becomes possible, not reliable.
+>
+> Only a case that passes at baseline can regress, so what counts is the number
+> of **passing** baseline cases: 30 cases with 4 passing can never block either.
+> The CLI and the dashboard warn about this, and `compare --require-power` turns
+> the warning into exit `1` so CI cannot go green on a gate that cannot block.
 
 ## 4. Watch it in the browser
 
 ```bash
-FISHERMAN_DB=eval.db uvicorn fisherman.web:app --port 8000
+fisherman serve --db eval.db    # http://127.0.0.1:8000
 ```
 
 Read-only: the home page shows your latest verdict, `/runs/<id>` lists failed
 assertions per case, `/trace/<id>` is a span waterfall, `/compare` is the gate
-report. No route accepts input — `command_exit` runs shell commands by design,
+report and `/diff` shows what changed. Choose any two runs at the top of those
+last two. `/healthz` answers `200` while the database is readable. To run under
+your own server, point it at `fisherman.web:app` and set `FISHERMAN_DB`.
+
+The server listens on `127.0.0.1` unless you pass `--host`. Traces can hold
+private prompts and data, and the dashboard has no login. No route accepts input — `command_exit` runs shell commands by design,
 so user-submitted cases on a public host would be remote code execution.
 
 ---
@@ -270,8 +297,9 @@ fisherman distill --out new_cases.yaml --since 2026-10-01 --limit 50
 ```
 
 Mines recorded traces into fresh cases, deriving `tool_called` from the
-tool-call sequence that actually happened. Add semantic assertions before
-gating on them — the generated file says so too.
+tool-call sequence that actually happened. A trace without tool calls yields a
+case with an empty `assertions:` list, and `run` refuses the file until you add
+one. Add semantic assertions to the others too before gating on them.
 
 ---
 
@@ -304,18 +332,23 @@ export FISHERMAN_PRICING=pricing.yaml
 ```
 
 For an unpriced model `max_cost_usd` **fails** rather than passes. A budget
-checked against an unknown cost is not a check.
+checked against an unknown cost is not a check. The same goes for a trace with
+no usage recorded; if a path really makes no model call, record zero tokens.
 
 ## Wire it into CI
 
 `.github/workflows/fisherman.yml` ships working. On every PR it checks out the
 target branch as `baseline`, runs your PR as `candidate` into one database,
-always prints the trajectory diff, and fails the job on exit 2.
+always prints the trajectory diff, and fails the job on exit 1 or 2.
 
 ```yaml
 - name: Regression gate
-  run: fisherman compare baseline candidate --db eval.db
+  run: |
+    fisherman compare baseline candidate --db eval.db --format markdown >> "$GITHUB_STEP_SUMMARY" || true
+    fisherman compare baseline candidate --db eval.db --require-power
 ```
+
+`--format json` prints the same numbers for scripts.
 
 ## Command reference
 
@@ -323,22 +356,24 @@ always prints the trajectory diff, and fails the job on exit 2.
 |---|---|---|
 | `run` | Run cases, check assertions | 0 pass · 1 any case failed |
 | `simulate` | Multi-turn persona rollouts | 0 pass · 1 any scenario failed |
-| `compare` | **The gate** — McNemar + bootstrap | 0 ok · 1 no data · **2 regression** |
+| `compare` | **The gate** — McNemar + bootstrap | 0 ok · 1 incomplete or mismatched runs · **2 regression** |
 | `diff` | Trajectory diff between runs | 0 ok · 1 no shared cases |
 | `calibrate` | Score the judge vs humans | 0 |
 | `distill` | Mine traces into new cases | 0 ok · 1 nothing found |
 | `history` | List recorded runs | 0 |
 | `trace` | Dump one trace's spans | 0 ok · 1 not found |
+| `serve` | Open the read-only dashboard | 0 · 1 no database |
 
-Every command takes `--db` (default `eval.db`). `run` and `simulate` take
-`--samples`, `--concurrency` and `--run-id`.
+Every command takes `--db` (default `eval.db`). Commands that only read stop
+with an error if that file does not exist. `run` and `simulate` take
+`--samples`, `--concurrency`, `--run-id` and `--record-only`. `compare` takes
+`--alpha`, `--format` and `--require-power`. Bad input exits `1` everywhere.
 
 ## Gotchas
 
-- **`examples/` needs `python -m`.** It has no `__init__.py`, so
-  `examples.toy_agent:agent` only imports when the current directory is on
-  `sys.path`. `python -m fisherman.cli` adds it; the `fisherman` console script
-  does not. Your own modules are fine either way if they're importable.
+- **`--agent` is resolved from the current directory.** Run `fisherman` from
+  the folder that makes `my_agent:agent` importable. Your modules are compiled
+  from source each time, so a run never uses stale bytecode.
 - **`--run-id` is idempotent.** Re-running replaces that run's results rather
   than appending, so a retried CI job doesn't double-count.
 - **A case passes only if every sample passes** (pass^k). `samples 3/5` is a

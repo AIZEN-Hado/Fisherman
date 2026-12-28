@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -18,7 +22,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: astral-sh/ruff-action@v3
+          cache: pip
+      - run: python -m pip install -q -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Type check
+        run: mypy
 
   pytest:
     runs-on: ubuntu-latest
@@ -33,10 +42,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - name: Install with web extra
-        run: python -m pip install -q -e ".[web]" pytest httpx
-      - name: Run tests
-        run: python -m pytest -q
+      - name: Install with development tools
+        run: python -m pip install -q -e ".[dev]"
+      - name: Run tests with the coverage floor
+        run: python -m pytest -q --cov --cov-report=term-missing
 
   # The suite is offline by design; this proves it stays that way.
   offline-examples:
@@ -73,3 +82,50 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           test "$code" -eq 2
+
+  # An editable install finds templates and static files in the checkout even
+  # when the wheel forgot them, so test the artifact users actually get.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -q build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Run the installed wheel outside the checkout
+        shell: bash
+        run: |
+          wheel="$(ls "$PWD"/dist/*.whl)"
+          cp -r tutorial "$RUNNER_TEMP/project"
+          cd "$RUNNER_TEMP/project"
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q "${wheel}[web]"
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          fisherman --version
+          fisherman run --cases cases.yaml --agent my_agent:agent --run-id before
+          fisherman run --cases cases.yaml --agent my_agent:agent --run-id after
+          fisherman compare before after
+          fisherman serve --port 8099 --quiet &
+          curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8099/healthz
+          for path in / /runs /compare /diff /static/base.css; do
+            curl -fsSL -o /dev/null "http://127.0.0.1:8099$path"
+          done
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t fisherman .
+      - name: Serve the demo from a read-only filesystem
+        shell: bash
+        run: |
+          docker run -d --name demo --read-only -p 127.0.0.1:8080:8080 fisherman
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/healthz
+          curl -fsS 'http://127.0.0.1:8080/compare?a=baseline&b=candidate' | grep -q 'GATE WOULD BLOCK'
+          test "$(docker exec demo id -u)" = 10001
+      - if: failure()
+        run: docker logs demo

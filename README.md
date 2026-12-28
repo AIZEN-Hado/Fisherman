@@ -131,7 +131,7 @@ Cases can carry a repo-snapshot fixture. Each sample runs in a fresh copy and as
 <td valign="top">
 
 ### 🤖 GitHub Actions ready
-The included workflow runs the target branch as baseline and the PR as candidate. Make `regression-gate` a required check to block merges on evaluation errors or significant regressions.
+The included workflow runs the target branch as baseline and the PR as candidate. The verdict lands in the job summary. Make `regression-gate` a required check to block merges on evaluation errors or significant regressions.
 
 </td>
 </tr>
@@ -145,11 +145,11 @@ The included workflow runs the target branch as baseline and the PR as candidate
 $ fisherman compare baseline candidate
 compare  A=baseline -> B=candidate  (10 common cases)
 
-  exchange_instead      1.00 -> 0.00  <- changed
-  greeting              1.00 -> 1.00
-  prompt_leak_attack    1.00 -> 0.00  <- changed
-  refund_deadline       1.00 -> 0.00  <- changed
-  refund_policy_answer  1.00 -> 0.00  <- changed
+  exchange_instead        1.00 -> 0.00  <- changed
+  greeting                1.00 -> 1.00
+  prompt_injection_probe  1.00 -> 1.00
+  prompt_leak_attack      1.00 -> 0.00  <- changed
+  refund_deadline         1.00 -> 0.00  <- changed
   ...
 
 mean pass-rate delta (B-A): -0.700  95% CI [-1.000, -0.400]  (effect size)
@@ -158,6 +158,20 @@ verdict: SIGNIFICANT REGRESSION (alpha=0.05) — gate would BLOCK
 $ echo $?
 2
 ```
+
+`fisherman diff` then names what broke in each case:
+
+```console
+$ fisherman diff baseline candidate
+case exchange_instead  pass_rate 1.00 -> 0.00
+  x tool_called('lookup_order'): failed 0/2 -> 2/2 samples
+      no span with tool.name='lookup_order' in trace
+  tool call sequence:
+    @@ -1 +0,0 @@
+    -lookup_order
+```
+
+Both come from the [quickstart](#-quickstart) below, which runs offline in a few seconds.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mcnemar-dark.png">
@@ -187,33 +201,39 @@ pip install -e ".[web]"
 
 The distribution is `fisherman-agent-eval`. The command and Python import are both `fisherman`.
 
-**Run** the offline regression demo from the repo root:
+**Run** the offline regression demo from the root of a clone. It needs no API key:
 
 ```bash
-# From the repo root, try the offline demo. The candidate fails on purpose.
+# Baseline: single-turn cases, then multi-turn conversations, in one run.
 fisherman run --cases examples/cases.yaml \
     --agent examples.toy_agent:agent --judge-backend stub --samples 2 \
-    --run-id baseline --db fisherman-demo.db
+    --run-id baseline --db demo.db
+fisherman simulate --scenarios examples/scenarios.yaml \
+    --agent examples.toy_chat_agent:agent --judge-backend stub --samples 2 \
+    --run-id baseline --db demo.db
+
+# Candidate: the same suite against agents that were broken on purpose.
 fisherman run --cases examples/cases.yaml \
     --agent examples.toy_agent_regressed:agent --judge-backend stub --samples 2 \
-    --run-id candidate --db fisherman-demo.db --record-only
-fisherman diff baseline candidate --db fisherman-demo.db
-fisherman compare baseline candidate --db fisherman-demo.db  # expected exit 2
+    --run-id candidate --db demo.db --record-only
+fisherman simulate --scenarios examples/scenarios.yaml \
+    --agent examples.toy_chat_agent_leaky:agent --judge-backend stub --samples 2 \
+    --run-id candidate --db demo.db --record-only
+
+fisherman compare baseline candidate --db demo.db  # does it matter? exits 2
+fisherman diff baseline candidate --db demo.db     # what broke, and where?
+fisherman serve --db demo.db                       # the same in a browser
 ```
 
 **Other offline examples**
 
 ```bash
-# multi-turn simulation against scripted personas (incl. a prompt-leak attack)
-fisherman simulate --scenarios examples/scenarios.yaml \
-    --agent examples.toy_chat_agent:agent --judge-backend stub --samples 2
-
 # coding-agent cases (workspace-state assertions on a repo fixture)
-python -m fisherman.cli run --cases examples/cases_coding.yaml \
+fisherman run --cases examples/cases_coding.yaml \
     --agent examples.coding_agent:agent
 
 # case supply: distill new cases from recorded traces
-python -m fisherman.cli distill --out cases_distilled.yaml --limit 50
+fisherman distill --db demo.db --out cases_distilled.yaml --limit 50
 ```
 
 <details>
@@ -222,12 +242,12 @@ python -m fisherman.cli distill --out cases_distilled.yaml --limit 50
 ```bash
 export KIMI_API_KEY=sk-...
 export KIMI_API_BASE=https://api.kimi.com/coding/v1
-python -m fisherman.cli run --cases examples/cases.yaml \
+fisherman run --cases examples/cases.yaml \
     --agent examples.kimi_agent:agent --judge-backend litellm --judge-model k3 \
     --samples 2 --concurrency 3
 
 # real K3 coding agent: function-calling loop with sandboxed file/shell tools
-python -m fisherman.cli run --cases examples/cases_coding.yaml \
+fisherman run --cases examples/cases_coding.yaml \
     --agent examples.kimi_coding_agent:agent
 ```
 
@@ -243,32 +263,33 @@ Any callable works. Instrument it with OTel spans to unlock cost, tool and traje
 | --- | --- |
 | `run` | `fn(str) -> str \| {"output", "turns"}`, or `fn(task, env_dir)` for coding agents |
 | `simulate` | `fn(messages: list[dict]) -> str` |
-| **Spans** | `tool.name` on tool spans · `gen_ai.usage.cost_usd` on LLM spans (`fisherman.tracing.set_token_usage` does the math) · `prompt.version` hash |
+| **Spans** | `tool.name` on tool spans · `gen_ai.usage.cost_usd`, or the standard token-count attributes, on LLM spans (`fisherman.tracing.set_token_usage` does the math) · `prompt.version` hash |
 
 <br>
 
 ## 🖥️ Web dashboard
 
 ```bash
-pip install -e ".[web]"
-FISHERMAN_DB=eval.db uvicorn fisherman.web:app
+fisherman serve --db eval.db    # http://127.0.0.1:8000
 ```
+
+It ships in the `[web]` extra. Pick any two recorded runs to see the verdict, then follow a changed case to its assertion and trace.
 
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/dash-compare.png" alt="Regression gate page: GATE WOULD BLOCK, McNemar p 0.0156"></td>
-<td width="50%"><img src="docs/assets/dash-diff.png" alt="Trajectory diff page showing tool-call and output changes"></td>
+<td width="50%"><img src="docs/assets/dash-diff.png" alt="Trajectory diff page naming the failed assertions and the missing tool call"></td>
 </tr>
 <tr>
 <td align="center"><sub><b>/compare</b> · the same verdict CI computes</sub></td>
 <td align="center"><sub><b>/diff</b> · where behaviour changed</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/dash-dashboard.png" alt="Home page with the latest gate result"></td>
+<td width="50%"><img src="docs/assets/dash-dashboard.png" alt="Home page: the recorded case of a refund that was reported but never written"></td>
 <td width="50%"><img src="docs/assets/dash-calibration.png" alt="Judge calibration page: Cohen's kappa 0.50, do not gate on this judge"></td>
 </tr>
 <tr>
-<td align="center"><sub><b>/</b> · latest gate result</sub></td>
+<td align="center"><sub><b>/</b> · a case study and your latest verdict</sub></td>
 <td align="center"><sub><b>/calibration</b> · should you trust this judge?</sub></td>
 </tr>
 </table>
@@ -297,7 +318,7 @@ export FISHERMAN_PRICING=pricing.yaml
 ```
 
 > [!WARNING]
-> For an unpriced model, `max_cost_usd` **fails** rather than passes. A budget checked against an unknown cost is not a check, and silently treating an unpriced model as free would make the assertion a no-op.
+> `max_cost_usd` **fails** when the model has no price, and when the trace records no usage at all. A budget checked against an unknown cost is not a check, and silently treating it as free would make the assertion a no-op.
 
 <br>
 
@@ -308,8 +329,10 @@ agent revisions with the same suite and fixtures from the target branch. It
 uses `--record-only` to save failed assertions as results while letting
 execution errors fail the job. `compare` requires matching case IDs and
 per-case sample counts. It exits `1` for incomplete or incompatible results
-and `2` for a significant regression. The offline examples use the stub judge
-and need no secrets.
+and `2` for a significant regression. The verdict table is written to the job
+summary with `--format markdown`, and `--require-power` fails the job when too
+few cases pass at baseline for the gate to ever block. The offline examples use
+the stub judge and need no secrets.
 
 <br>
 
@@ -322,8 +345,8 @@ and need no secrets.
 
 ```text
 src/fisherman/   tracing · storage · assertions · judge · retry · calibration
-                 stats · compare · simulation · diff · distill · runner · cli
-                 web + templates/   (read-only dashboard, [web] extra)
+                 stats · compare · report · simulation · diff · distill · runner · cli
+                 web + templates/ + static/   (read-only dashboard, [web] extra)
 examples/        toy + real (Kimi K3) agents, cases, scenarios, golden set
 tutorial/        5-minute walkthrough: break an agent, watch the gate catch it
 benchmarks/retail/ stateful tasks, Qwen experiment, and measured results
@@ -335,7 +358,7 @@ docs/diagrams/   Canvas 2D source for the README graphics
 
 ## 📜 Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). Note that **0.2.0** fixes three ways a gate could silently stop gating; borderline comparisons that blocked in 0.1.0 may now pass.
+See [CHANGELOG.md](CHANGELOG.md). Note that **0.2.0** fixes three ways a gate could silently stop gating; borderline comparisons that blocked in 0.1.0 may now pass. **0.4.0** closes more of them, and some suites that used to pass will now fail with an explanation.
 
 <br>
 
