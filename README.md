@@ -8,7 +8,7 @@
 <br>
 
 [![tests](https://img.shields.io/github/actions/workflow/status/AIZEN-Hado/Fisherman/tests.yml?branch=main&style=for-the-badge&label=tests&logo=githubactions&logoColor=white)](https://github.com/AIZEN-Hado/Fisherman/actions/workflows/tests.yml)
-[![Python](https://img.shields.io/badge/python-3.10_|_3.11_|_3.12_|_3.13-1d1a17?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
+[![Python](https://img.shields.io/badge/python-3.10_|_3.11_|_3.12_|_3.13_|_3.14_|_3.15-1d1a17?style=for-the-badge&logo=python&logoColor=white)](pyproject.toml)
 [![OpenTelemetry](https://img.shields.io/badge/traces-OpenTelemetry-1d1a17?style=for-the-badge&logo=opentelemetry&logoColor=white)](#-features)
 [![License: MIT](https://img.shields.io/badge/license-MIT-b4532a?style=for-the-badge)](LICENSE)
 
