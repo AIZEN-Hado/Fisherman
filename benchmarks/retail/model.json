@@ -1,4 +1,5 @@
 {
+  "name": "Qwen2.5-1.5B-Instruct Q4_K_M",
   "repository": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
   "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
   "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
